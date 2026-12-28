@@ -4,6 +4,7 @@ import { MS_PER_SECOND, REORDER_DELAY_MS, REORDER_ROW_PX } from '../config';
 import { useServerNow, usePrefersReducedMotion } from '../lib/hooks';
 import { useGameState } from '../state/GameProvider';
 import { Avatar } from './Avatar';
+import { langOf } from '../lib/lang';
 import styles from './Reveal.module.css';
 
 export function Reveal() {
@@ -50,7 +51,7 @@ export function Reveal() {
       <section className={styles.label} aria-label="The song">
         {song.artworkUrl ? <img className={styles.art} src={song.artworkUrl} alt="Album artwork" /> : null}
         <div>
-          <p className={styles.title} data-testid="reveal-title">
+          <p className={styles.title} data-testid="reveal-title" lang={langOf(song.title)}>
             {song.title}
           </p>
           <p className={styles.artist} data-testid="reveal-artist">

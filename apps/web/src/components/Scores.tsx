@@ -1,5 +1,6 @@
 import type { PublicPlayer } from '@tune/shared';
 import { Avatar } from './Avatar';
+import { langOf } from '../lib/lang';
 import styles from './Scores.module.css';
 
 export function sortByScore(players: PublicPlayer[]): PublicPlayer[] {
@@ -23,9 +24,11 @@ export function Scores(props: { players: PublicPlayer[]; selfId: string }) {
             <li key={p.id} className={classes.join(' ')} data-testid={`score-${p.id}`}>
               <span className={styles.rank}>{i + 1}</span>
               <Avatar index={p.avatar} />
-              <span className={styles.name}>
-                {p.name}
-                {!p.connected ? <span className={styles.note}> reconnecting</span> : null}
+              <span className={styles.nameRow}>
+                <span className={styles.name} lang={langOf(p.name)}>
+                  {p.name}
+                </span>
+                {!p.connected ? <span className={styles.note}>reconnecting</span> : null}
               </span>
               {p.correct ? (
                 <span className={styles.tick} role="img" aria-label="got it">

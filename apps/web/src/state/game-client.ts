@@ -9,6 +9,7 @@ import {
   type Settings,
 } from '@tune/shared';
 import type { AudioEngine, PingFn } from '../audio/types';
+import { StalePreloadError } from '../audio';
 import { CLOCK_PING_TIMEOUT_MS } from '../config';
 import type { GameSocket } from '../socket/game-socket';
 import { GameStore, type ClientState } from './store';
@@ -119,13 +120,18 @@ export function createGameClient(options: GameClientOptions): GameClient {
   function beginPreload(roundId: string, clipUrl: string): void {
     if (preloads.has(roundId)) return;
     dispatch({ type: 'prepare', roundId });
-    const result = audio.preload(roundId, clipUrl).then(
-      () => true,
-      () => false,
-    );
+    // One retry: a single dropped request (for example right after a refresh) should not sit a player out.
+    const attempt = (): Promise<boolean | 'stale'> =>
+      audio.preload(roundId, clipUrl).then(
+        () => true,
+        (e: unknown) => (e instanceof StalePreloadError ? 'stale' : false),
+      );
+    const result = attempt().then((first) => (first === false ? attempt() : first));
     preloads.set(
       roundId,
-      result.then((ok) => {
+      result.then((outcome) => {
+        if (outcome === 'stale') return false; // a newer preload took over; it reports for itself
+        const ok = outcome;
         if (ok) {
           socket.emit('clip:ready', { roundId });
           dispatch({ type: 'clip', roundId, status: 'ready' });

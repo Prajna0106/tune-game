@@ -3,6 +3,7 @@ import { useActions, useGameState } from '../state/GameProvider';
 import controls from '../styles/controls.module.css';
 import { Avatar } from './Avatar';
 import { YouTubePlayer } from './YouTubePlayer';
+import { langOf } from '../lib/lang';
 import styles from './Results.module.css';
 
 const PODIUM_SIZE = 3;
@@ -69,7 +70,7 @@ export function Results() {
               <li key={song.id} className={`${styles.song} on-light`}>
                 <div className={styles.songRow}>
                   <div className={styles.songText}>
-                    <p className={styles.songTitle}>{song.title}</p>
+                    <p className={styles.songTitle} lang={langOf(song.title)}>{song.title}</p>
                     <p className={styles.songArtist}>
                       {song.artists.join(', ')} · {song.year}
                     </p>

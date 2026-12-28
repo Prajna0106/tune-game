@@ -25,11 +25,22 @@ export function Home(props: HomeProps) {
   };
   const join = () => {
     if (!RoomCodeSchema.safeParse(code).success) {
+      actions.clearError();
       setCodeProblem(`Enter the ${ROOM_CODE_LENGTH}-character room code.`);
       return;
     }
     setCodeProblem(null);
     void actions.joinRoom(code, name, avatar);
+  };
+  const moveAvatar = (e: React.KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const all = avatarIndexes();
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = all[(all.indexOf(i) + step + all.length) % all.length];
+    if (next === undefined) return;
+    setAvatar(next);
+    e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-avatar="${next}"]`)?.focus();
   };
   const testSound = () => {
     setTesting(true);
@@ -63,9 +74,12 @@ export function Home(props: HomeProps) {
           {avatarIndexes().map((i) => (
             <button
               key={i}
+              data-avatar={i}
               type="button"
               role="radio"
               aria-checked={avatar === i}
+              tabIndex={avatar === i ? 0 : -1}
+              onKeyDown={(e) => moveAvatar(e, i)}
               aria-label={AVATAR_LABELS[i]}
               className={avatar === i ? `${styles.avatar} ${styles.picked}` : styles.avatar}
               onClick={() => setAvatar(i)}

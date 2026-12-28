@@ -13,8 +13,12 @@
   color: var(--ink);
   font-size: 1rem;
 }
+.input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
 .input:disabled {
-  opacity: 0.6;
+  background: #dfe5ec;
   cursor: not-allowed;
 }
 .send {

@@ -55,4 +55,14 @@ describe('Home', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Test sound' }));
     expect(audio.calls.unlock).toBe(1);
   });
+
+  it('avatar picker is one tab stop and moves with the arrow keys', async () => {
+    renderGame(<Home {...props} />);
+    const radios = screen.getAllByRole('radio');
+    expect(radios.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    radios[0]!.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(radios[1]).toHaveAttribute('aria-checked', 'true');
+    expect(radios[1]).toHaveFocus();
+  });
 });

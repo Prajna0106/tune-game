@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { PublicPlayer } from '@tune/shared';
 import type { ChatLine } from '../state/store';
+import { langOf } from '../lib/lang';
 import styles from './Chat.module.css';
 
 function nameOf(players: PublicPlayer[], id: string): string {
@@ -36,7 +37,7 @@ export function Chat(props: { lines: ChatLine[]; players: PublicPlayer[]; selfId
             >
               {line.scope === 'solved' ? <span className={styles.solvedTag}>✓ solved chat </span> : null}
               <span className={styles.who}>{who}: </span>
-              <span className={styles.text}>{line.text}</span>
+              <span className={styles.text} lang={langOf(line.text)}>{line.text}</span>
               {mine && line.close ? <span className={styles.close}> Close</span> : null}
             </li>
           );

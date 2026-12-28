@@ -71,3 +71,7 @@ button {
     transition: none !important;
   }
 }
+
+body:has([data-connection-bar]) {
+  --bar-offset: var(--bar-height);
+}

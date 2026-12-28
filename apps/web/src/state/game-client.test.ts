@@ -58,11 +58,27 @@ describe('game client', () => {
     audio.preloadMode = 'fail';
     socket.receive('room:state', makeRoom({ phase: 'preparing', round: roundOf('r1') }));
     socket.receive('round:prepare', { roundId: 'r1', clipUrl: '/c.mp3' });
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 1200)); // one retry, then the failure is reported
     expect(socket.sent.some((s) => s.event === 'clip:failed')).toBe(true);
     socket.receive('round:start', { roundId: 'r1', startAt: Date.now(), endAt: Date.now() + 1000, mask: null, language: 'x', decade: 'y' });
     await new Promise((r) => setTimeout(r, 10));
     expect(audio.calls.schedule).toBe(0);
+  });
+
+  it('retries a failed preload once before reporting clip:failed', async () => {
+    const { socket, audio } = setup();
+    const real = audio.preload.bind(audio);
+    let calls = 0;
+    audio.preload = (roundId: string, url: string) => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new Error('network blip')) : real(roundId, url);
+    };
+    socket.receive('room:state', makeRoom({ phase: 'preparing', round: roundOf('r1') }));
+    socket.receive('round:prepare', { roundId: 'r1', clipUrl: '/c.mp3' });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(calls).toBe(2);
+    expect(socket.sent.some((s) => s.event === 'clip:ready')).toBe(true);
+    expect(socket.sent.some((s) => s.event === 'clip:failed')).toBe(false);
   });
 
   it('plays the correct-guess sound only on my own correct result', () => {

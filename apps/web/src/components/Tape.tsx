@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Mask } from '@tune/shared';
 import { useProgressVar } from '../lib/hooks';
 import { MaskedTitle } from './MaskedTitle';
+import { langOf } from '../lib/lang';
 import styles from './Tape.module.css';
 
 export type TapeStatus =
@@ -43,7 +44,7 @@ export function Tape(props: TapeProps) {
       <div className={styles.label}>
         {ownTitle ? (
           <div className={styles.own}>
-            <p className={styles.ownTitle} data-testid="own-title">
+            <p className={styles.ownTitle} data-testid="own-title" lang={langOf(ownTitle.title)}>
               {ownTitle.title}
             </p>
             <p className={styles.points} data-testid="own-points">
