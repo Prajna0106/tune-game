@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'catalog/**', 'playwright-report/**', 'test-results/**'] },
+  { ignores: ['**/dist/**', '.worktrees/**', '**/node_modules/**', 'catalog/**', 'playwright-report/**', 'test-results/**'] },
   js.configs.recommended,
   { languageOptions: { globals: { console: 'readonly', process: 'readonly' } } },
   ...tseslint.configs.recommended,
