@@ -1,21 +1,25 @@
 import type { ClockSample } from './types';
 
 /** offset = serverTime - (sentAt + receivedAt) / 2; rtt = receivedAt - sentAt. */
-export function computeSample(_sentAt: number, _receivedAt: number, _serverTime: number): ClockSample {
-  throw new Error('not implemented');
+export function computeSample(sentAt: number, receivedAt: number, serverTime: number): ClockSample {
+  return { offset: serverTime - (sentAt + receivedAt) / 2, rtt: receivedAt - sentAt };
 }
 
 /** Keep the offset from the sample with the smallest rtt. Returns 0 for no samples. */
-export function bestOffset(_samples: ClockSample[]): number {
-  throw new Error('not implemented');
+export function bestOffset(samples: ClockSample[]): number {
+  let best: ClockSample | undefined;
+  for (const s of samples) {
+    if (!best || s.rtt < best.rtt) best = s;
+  }
+  return best ? best.offset : 0;
 }
 
 /** Convert a server epoch time to a local epoch time. */
-export function serverToLocal(_serverTime: number, _offset: number): number {
-  throw new Error('not implemented');
+export function serverToLocal(serverTime: number, offset: number): number {
+  return serverTime - offset;
 }
 
 /** Seconds to wait before startAt on the local clock. Negative means startAt has passed (late joiner). */
-export function secondsUntil(_startAt: number, _localNow: number, _offset: number): number {
-  throw new Error('not implemented');
+export function secondsUntil(startAt: number, localNow: number, offset: number): number {
+  return (serverToLocal(startAt, offset) - localNow) / 1000;
 }
