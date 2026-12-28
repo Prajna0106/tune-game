@@ -1,0 +1,245 @@
+[
+  {
+    "id": "song_0001",
+    "title": "Paper Moon Rider",
+    "aliases": [
+      "Paper Moon Rider"
+    ],
+    "artists": [
+      "The Test Tones"
+    ],
+    "language": "English",
+    "year": 2004,
+    "packs": [
+      "test",
+      "english",
+      "2000s"
+    ],
+    "source": "sources/test_0001.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0002",
+    "title": "तारों की बारिश",
+    "aliases": [
+      "Taaron Ki Baarish",
+      "Taron Ki Barish"
+    ],
+    "artists": [
+      "Test Kumar"
+    ],
+    "language": "Hindi",
+    "year": 2011,
+    "packs": [
+      "test",
+      "hindi",
+      "2010s",
+      "film"
+    ],
+    "source": "sources/test_0002.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0003",
+    "title": "Midnight Kettle",
+    "aliases": [],
+    "artists": [
+      "Kettle Club (test)"
+    ],
+    "language": "English",
+    "year": 2016,
+    "packs": [
+      "test",
+      "english",
+      "2010s"
+    ],
+    "source": "sources/test_0003.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0004",
+    "title": "Kyun Ruka Nahi",
+    "aliases": [
+      "Kyon Ruka Nahi",
+      "Kyu Ruka Nahi"
+    ],
+    "artists": [
+      "Test Kumar"
+    ],
+    "language": "Hindi",
+    "year": 2013,
+    "packs": [
+      "test",
+      "hindi",
+      "2010s",
+      "film"
+    ],
+    "source": "sources/test_0004.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0005",
+    "title": "Blue Lantern (feat. Mira)",
+    "aliases": [
+      "Blue Lantern"
+    ],
+    "artists": [
+      "Sine Wave Society"
+    ],
+    "language": "English",
+    "year": 2019,
+    "packs": [
+      "test",
+      "english",
+      "2010s"
+    ],
+    "source": "sources/test_0005.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0006",
+    "title": "Echo Station 9",
+    "aliases": [
+      "Echo Station Nine"
+    ],
+    "artists": [
+      "The Test Tones"
+    ],
+    "language": "English",
+    "year": 2008,
+    "packs": [
+      "test",
+      "english",
+      "2000s"
+    ],
+    "source": "sources/test_0006.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0007",
+    "title": "Monsoon Drum",
+    "aliases": [
+      "Monsoon Dhol"
+    ],
+    "artists": [
+      "Sample Rani"
+    ],
+    "language": "Hindi",
+    "year": 2002,
+    "packs": [
+      "test",
+      "hindi",
+      "2000s",
+      "film"
+    ],
+    "source": "sources/test_0007.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0008",
+    "title": "Sixty Four Candles",
+    "aliases": [
+      "64 Candles"
+    ],
+    "artists": [
+      "Sine Wave Society"
+    ],
+    "language": "English",
+    "year": 2021,
+    "packs": [
+      "test",
+      "english",
+      "2020s"
+    ],
+    "source": "sources/test_0008.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0009",
+    "title": "Fox & Lantern",
+    "aliases": [
+      "Fox and Lantern"
+    ],
+    "artists": [
+      "Kettle Club (test)"
+    ],
+    "language": "English",
+    "year": 2014,
+    "packs": [
+      "test",
+      "english",
+      "2010s"
+    ],
+    "source": "sources/test_0009.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  },
+  {
+    "id": "song_0010",
+    "title": "Déjà Rain",
+    "aliases": [
+      "Deja Rain"
+    ],
+    "artists": [
+      "Sample Rani"
+    ],
+    "language": "English",
+    "year": 2023,
+    "packs": [
+      "test",
+      "english",
+      "2020s"
+    ],
+    "source": "sources/test_0010.wav",
+    "clipStart": 2,
+    "youtubeId": null,
+    "rights": {
+      "holder": "test",
+      "reference": "test"
+    }
+  }
+]

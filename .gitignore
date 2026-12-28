@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+*.log
+catalog/sources/*.wav
+catalog/sources/*.mp3
+catalog/clips/*.mp3
+.claude/
+playwright-report
+test-results
+coverage
+.worktrees
