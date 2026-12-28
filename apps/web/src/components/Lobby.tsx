@@ -20,8 +20,11 @@ export function Lobby() {
   if (!room) return null;
 
   const isHost = room.hostId === room.you.playerId;
-  const needsMore = room.players.length < MIN_PLAYERS;
-  const reason = needsMore ? `Need at least ${MIN_PLAYERS} players to start.` : null;
+  const connectedCount = room.players.filter((p) => p.connected).length;
+  const needsMore = connectedCount < MIN_PLAYERS;
+  const reason = needsMore ? connectedCount < room.players.length
+      ? `Need ${MIN_PLAYERS} players connected to start.`
+      : `Need at least ${MIN_PLAYERS} players to start.` : null;
   const notice = state.error ?? room.notice;
 
   const copy = () => {

@@ -147,6 +147,7 @@ export function updateSettings(room: Room, playerId: string, patch: Partial<Sett
   if (room.hostId !== playerId) return fail('NOT_ALLOWED');
   if (room.phase !== 'lobby') return fail('WRONG_PHASE');
   if (patch.mode === 'dj') return fail('NOT_ALLOWED'); // DJ mode is version 1
+  if (patch.guessMode === 'titleArtist') return fail('NOT_ALLOWED'); // artist bonus is version 1
   if (patch.maxPlayers !== undefined && patch.maxPlayers < room.players.size) return fail('NOT_ALLOWED');
   room.settings = { ...room.settings, ...patch };
   return { ok: true, data: null };
@@ -162,6 +163,7 @@ export function markClip(env: Env, room: Room, playerId: string, roundId: string
   } else {
     round.ready.delete(playerId);
     round.failed.add(playerId);
+    if (room.phase === 'playing') round.failedLate.add(playerId); // cannot be used to dodge a miss
     // Their clip failed: they sit this song out. If it also failed for them mid-song the state tells them.
     const player = room.players.get(playerId);
     if (player) env.net.emitTo(player, 'room:state', toPublicState(room, playerId, env.clock.now()));

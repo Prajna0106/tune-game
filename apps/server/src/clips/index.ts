@@ -133,8 +133,14 @@ export function registerClipRoutes(app: FastifyInstance, config: ClipConfig): vo
         return reply.code(404).send({ error: 'not found' });
       }
 
-      const origin = process.env.WEB_ORIGIN;
-      if (origin) reply.header('Access-Control-Allow-Origin', origin).header('Vary', 'Origin');
+      const allowed = (process.env.WEB_ORIGIN ?? '')
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
+      const requestOrigin = req.headers.origin;
+      const origin = typeof requestOrigin === 'string' && allowed.includes(requestOrigin) ? requestOrigin : allowed.length === 1 ? allowed[0] : undefined;
+      if (origin) reply.header('Access-Control-Allow-Origin', origin);
+      reply.header('Vary', 'Origin');
       reply
         .header('Content-Type', 'audio/mpeg')
         .header('Accept-Ranges', 'bytes')

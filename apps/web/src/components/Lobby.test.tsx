@@ -35,6 +35,20 @@ describe('Lobby', () => {
     expect(screen.getByText('Need at least 2 players to start.')).toBeInTheDocument();
   });
 
+  it('does not count a reconnecting player toward the minimum', () => {
+    renderGame(
+      <Lobby />,
+      makeRoom({ players: [makePlayer('me', { isHost: true }), makePlayer('ravi', { connected: false })] }),
+    );
+    expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled();
+    expect(screen.getByText('Need 2 players connected to start.')).toBeInTheDocument();
+  });
+
+  it('does not offer the artist guess setting yet', () => {
+    renderGame(<Lobby />, makeRoom());
+    expect(screen.queryByText('Title and artist')).toBeNull();
+  });
+
   it('shows the TOO_FEW_SONGS message', () => {
     renderGame(<Lobby />, makeRoom({ notice: 'TOO_FEW_SONGS' }));
     expect(screen.getByText('Not enough songs. Add packs or play fewer songs.')).toBeInTheDocument();

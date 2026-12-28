@@ -114,6 +114,7 @@ function enterPreparing(env: Env, room: Room): void {
     correct: new Map(),
     ready: new Set(),
     failed: new Set(),
+    failedLate: new Set(),
     hintPlan: env.logic.createHintPlan(song.title, env.random),
     mask: null,
     decade: null,
@@ -232,9 +233,9 @@ function enterReveal(env: Env, room: Room): void {
   const round = room.round;
   if (!round) return;
   setPhase(room, 'reveal');
-  // Missing a song resets the streak. A clip failure keeps it.
+  // Missing a song resets the streak. A clip failure before the song starts keeps it.
   for (const p of room.players.values()) {
-    if (!round.correct.has(p.id) && !round.failed.has(p.id)) p.streak = 0;
+    if (!round.correct.has(p.id) && (!round.failed.has(p.id) || round.failedLate.has(p.id))) p.streak = 0;
   }
   const nextAt = env.clock.now() + REVEAL_MS;
   const scores = [...room.players.values()].map((p) => ({

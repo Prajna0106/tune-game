@@ -41,6 +41,8 @@ export type ServerRound = {
   correct: Map<string, { at: number; points: number }>;
   ready: Set<string>;
   failed: Set<string>;
+  /** Reported a failed clip after the song had started. They sit out, but the streak is not protected. */
+  failedLate: Set<string>;
   hintPlan: HintPlan;
   mask: Mask | null;
   /** Set when round:start is sent. */

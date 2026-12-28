@@ -79,17 +79,6 @@ export function SettingsPanel({ settings, editable, onChange }: Props) {
           ))}
         </select>
       </label>
-      <label className={styles.field}>
-        <span>Guess</span>
-        <select
-          className={controls.input}
-          value={settings.guessMode}
-          onChange={(e) => onChange({ guessMode: e.target.value === 'titleArtist' ? 'titleArtist' : 'title' })}
-        >
-          <option value="title">{GUESS_LABELS.title}</option>
-          <option value="titleArtist">{GUESS_LABELS.titleArtist}</option>
-        </select>
-      </label>
       <label className={styles.check}>
         <input type="checkbox" checked={settings.hints} onChange={(e) => onChange({ hints: e.target.checked })} />
         <span>Show hint letters</span>
