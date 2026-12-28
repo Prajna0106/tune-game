@@ -1,0 +1,126 @@
+.results {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.heading {
+  font-size: 2.25rem;
+  color: var(--tape);
+  text-align: center;
+}
+.sub {
+  font-size: var(--text-heading);
+  margin-bottom: var(--space-3);
+}
+.podium {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+}
+.place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--deck-raised);
+  text-align: center;
+}
+.place[data-rank='1'] {
+  background: var(--tape);
+  color: var(--ink);
+}
+.medal {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+}
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.points {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: var(--space-2);
+  min-height: var(--touch);
+}
+.table tbody tr + tr td {
+  border-top: 1px solid var(--deck);
+}
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.songs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.song {
+  background: var(--label);
+  color: var(--ink);
+  border-radius: var(--radius-panel);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.songRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.songText {
+  min-width: 0;
+}
+.songTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.songArtist {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.watch {
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--tape);
+  color: var(--ink);
+  font-weight: 600;
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.footer p {
+  margin: 0;
+}

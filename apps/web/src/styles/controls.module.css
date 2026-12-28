@@ -1,0 +1,56 @@
+.button {
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--tape);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.button:disabled {
+  background: var(--deck-raised);
+  color: var(--label);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.secondary {
+  composes: button;
+  background: transparent;
+  color: var(--label);
+  border: 2px solid var(--label);
+}
+.secondary:disabled {
+  background: transparent;
+}
+.input {
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 2px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--label);
+  color: var(--ink);
+  font-size: 1rem;
+  width: 100%;
+}
+.input:disabled {
+  opacity: 0.6;
+}
+.input:focus-visible {
+  outline-color: var(--tape);
+}
+.panel {
+  background: var(--deck-raised);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+}
+.error {
+  color: var(--hot);
+  margin: 0;
+}
+.label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}

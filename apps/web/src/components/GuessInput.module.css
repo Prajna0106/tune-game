@@ -1,0 +1,35 @@
+.form {
+  display: flex;
+  gap: var(--space-2);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 2px solid var(--label);
+  border-radius: var(--radius-control);
+  background: var(--label);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.send {
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--tape);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.send:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
