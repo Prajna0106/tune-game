@@ -11,3 +11,12 @@ Small decisions made while building. Newest last. Anything that would change the
 7. **Test songs.** `pnpm catalog:test-sources` makes 10 tone-pattern WAVs in `catalog/sources` (git-ignored); `catalog/songs.json` has 10 made-up titles with rights `holder: "test"`. Clips are cut by `pnpm catalog:import`.
 8. **Milestone 3 "100 or more songs" and "release check"** need real, licensed music and real devices. They cannot be done by the build and are listed as owner tasks.
 9. **Socket-facing interfaces for parallel work** (`SongStore`, `ClipService`, `AudioEngine`) are defined in stage 1 as types, with stub implementations that throw, so each agent builds against a fixed shape.
+10. **Host handover** happens on leave, kick or grace expiry, not on a plain disconnect, so a refresh does not cost the host role.
+11. **Seat count** for "everyone but one leaves" counts seats, including those inside the 60 s grace.
+12. **Extra `room:state` push** after each correct guess keeps scores and the "got it" mark live.
+13. **Chat echo.** The server sends a sender's own `chat:message` back to them, in the normal routing. The client handles `guess:result close` arriving before or after it.
+14. **Clip-failed players** may chat to the solved scope, cannot score that song, and never receive solved chat.
+15. **Preparing** starts the song if at least one connected player is ready. A replacement song comes only from songs unused in this room; if none remain the game returns to the lobby with `CLIPS_FAILED`.
+16. **Guesses before `startAt`** are refused with `WRONG_PHASE`. The input is enabled during the 1.5 s lead; the e2e test waits for it.
+17. **Playwright e2e** guesses by trying every catalogue title (wrong guesses cost nothing), so tests never need the answer from the server.
+18. **Pack list and pack counts** are not yet in `PublicState`, so the lobby cannot edit packs and the host cannot see counts. Packs are version 1 in the PRD; recorded as unfinished.
