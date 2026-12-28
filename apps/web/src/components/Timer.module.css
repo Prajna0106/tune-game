@@ -1,0 +1,21 @@
+.timer {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-timer);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--tape);
+}
+.hot {
+  color: var(--hot);
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}

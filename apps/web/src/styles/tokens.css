@@ -1,0 +1,38 @@
+:root {
+  --deck: #16324f;
+  --deck-raised: #21466b;
+  --label: #f7f9fc;
+  --ink: #12263a;
+  --ink-soft: #52657a;
+  --tape: #ffd23f;
+  --hot: #ff9587;
+  --hot-ink: #b3261e;
+  --correct: #6be3a8;
+  --correct-ink: #0b6b43;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-tape: 12px;
+  --radius-panel: 8px;
+  --radius-control: 6px;
+
+  --font-display: 'Baloo 2', system-ui, sans-serif;
+  --font-body: 'Mukta', system-ui, sans-serif;
+
+  --touch: 44px;
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --text-heading: 1.5rem;
+  --text-timer: 2.5rem;
+  --text-mask: clamp(1.5rem, 5vw, 2.75rem);
+
+  --ms-hint: 150ms;
+  --ms-flash: 400ms;
+  --ms-reorder: 300ms;
+}

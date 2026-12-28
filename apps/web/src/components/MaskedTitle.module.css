@@ -1,0 +1,49 @@
+.title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-mask);
+  line-height: 1.2;
+  color: var(--ink);
+  text-align: center;
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.9em;
+  row-gap: 0.25em;
+}
+.word {
+  display: inline-flex;
+  white-space: nowrap;
+  gap: 0.12em;
+}
+.blank,
+.letter,
+.punct {
+  display: inline-block;
+  min-width: 0.7em;
+  text-align: center;
+}
+.blank,
+.letter {
+  border-bottom: 0.1em solid var(--ink);
+  height: 1.25em;
+}
+.blank {
+  width: 0.7em;
+}
+.punct {
+  min-width: 0.4em;
+}
+.letter {
+  animation: reveal var(--ms-hint) ease-out;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

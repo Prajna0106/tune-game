@@ -1,0 +1,92 @@
+.round {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  height: 100dvh;
+  overflow: hidden;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--touch);
+}
+.count {
+  font-size: 1.125rem;
+  margin: 0;
+}
+.wide {
+  display: none;
+}
+.scores {
+  flex: none;
+  min-width: 0;
+}
+.tape {
+  flex: none;
+}
+.chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat > * {
+  flex: 1;
+  min-height: 0;
+}
+.input {
+  flex: none;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 900px) {
+  .round {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr) 320px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head head head'
+      'scores tape chat'
+      'scores tape input';
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .head {
+    grid-area: head;
+  }
+  .scores {
+    grid-area: scores;
+    overflow-y: auto;
+  }
+  .tape {
+    grid-area: tape;
+    align-self: center;
+    max-width: 640px;
+    justify-self: center;
+    width: 100%;
+  }
+  .chat {
+    grid-area: chat;
+  }
+  .input {
+    grid-area: input;
+  }
+  .wide {
+    display: inline;
+  }
+  .narrow {
+    display: none;
+  }
+  .count {
+    font-size: var(--text-heading);
+  }
+}
+@media (max-width: 899px) {
+  .round[data-keyboard='true'] .head {
+    min-height: 40px;
+  }
+}
