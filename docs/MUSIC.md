@@ -74,7 +74,7 @@ The import adds a random `clipKey`. The server never sends `source` or `rights` 
 ffmpeg -ss 42.5 -t 30 -i sources/example.wav \
   -map 0:a:0 -map_metadata -1 \
   -af "loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=0.05,afade=t=out:st=29.5:d=0.5" \
-  -ar 44100 -ac 2 -b:a 128k clips/<clipKey>.mp3
+  -ar 44100 -ac 2 -b:a 128k -write_id3v2 0 -fflags +bitexact clips/<clipKey>.mp3
 ```
 
 It cuts 30 seconds, removes tags and artwork, evens out loudness and fades the ends.
