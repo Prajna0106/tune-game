@@ -38,8 +38,11 @@ export function useVisualViewport(): { height: number | null; keyboardOpen: bool
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const update = () =>
-      setState({ height: vv.height, keyboardOpen: vv.height < window.innerHeight * KEYBOARD_OPEN_RATIO });
+    const update = () => {
+      // Zooming in shows less of the page, but takes no space from it. Only a keyboard does.
+      const height = vv.height * vv.scale;
+      setState({ height, keyboardOpen: height < window.innerHeight * KEYBOARD_OPEN_RATIO });
+    };
     update();
     vv.addEventListener('resize', update);
     vv.addEventListener('scroll', update);

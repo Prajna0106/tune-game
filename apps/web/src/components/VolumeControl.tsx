@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { RETURNS_FOCUS } from '../lib/focus';
 import { useAudio } from '../state/GameProvider';
 import styles from './VolumeControl.module.css';
 
@@ -9,11 +10,34 @@ export function VolumeControl() {
   const refresh = () => setVol(audio.getVolumes());
   const percent = (v: number) => String(Math.round(v * 100));
 
+  const root = useRef<HTMLDivElement | null>(null);
+  const toggle = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Node && !root.current?.contains(e.target)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      if (root.current?.contains(document.activeElement)) toggle.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
   return (
-    <div className={styles.volume}>
+    <div className={styles.volume} ref={root} {...RETURNS_FOCUS}>
       <button
+        ref={toggle}
         type="button"
         className={styles.toggle}
+        aria-label={vol.muted ? 'Volume (muted)' : 'Volume'}
         aria-expanded={open}
         aria-controls="volume-panel"
         onClick={() => setOpen((o) => !o)}

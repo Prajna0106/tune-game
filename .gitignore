@@ -1,10 +1,11 @@
 node_modules
 dist
-.env
+*.env
 *.log
-catalog/sources/*.wav
-catalog/sources/*.mp3
-catalog/clips/*.mp3
+catalog/sources/
+catalog/clips/
+catalog/reports.json*
+catalog/*.tmp
 .claude/
 playwright-report
 test-results

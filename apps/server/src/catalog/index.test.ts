@@ -71,6 +71,23 @@ describe('createSongStore', () => {
     expect(store.count([], Date.parse('2026-06-15T00:00:00Z'))).toBe(0);
   });
 
+  it('follows rights that end between two questions, in both directions of time', () => {
+    const rights = (expiresOn: string) => ({ holder: 'h', reference: 'r', expiresOn });
+    const store = createSongStore({
+      catalogPath: write('n.json', [
+        entry('s1', { rights: rights('2026-06-15T12:00:02Z') }),
+        entry('s2', { rights: rights('2026-06-15T12:00:01Z') }),
+        entry('s3'),
+      ]),
+    });
+    const counts = (now: number) => [store.count([], now), store.packs(now)[0]?.count];
+    expect(counts(NOW)).toEqual([3, 3]);
+    expect(counts(NOW + 999)).toEqual([3, 3]);
+    expect(counts(NOW + 1000)).toEqual([2, 2]);
+    expect(counts(NOW + 2000)).toEqual([1, 1]);
+    expect(counts(NOW)).toEqual([3, 3]);
+  });
+
   it('filters by packs; empty packs means all; reports pack counts', () => {
     const store = createSongStore({
       catalogPath: write('d.json', [
@@ -111,6 +128,31 @@ describe('createSongStore', () => {
     const store = createSongStore({ catalogPath: write('g.json', ['s1', 's2', 's3'].map((i) => entry(i))) });
     store.pick([], 3, NOW, none, () => 0.9);
     expect(store.pick([], 3, NOW, none, () => 0).map((s) => s.id)).toEqual(['s1', 's2', 's3']);
+  });
+
+  it('isPlayable is false for disabled, clipless, expired and unknown songs', () => {
+    const store = createSongStore({
+      catalogPath: write('l.json', [
+        entry('s1'),
+        entry('s2', { disabled: true }),
+        entry('s3', { clipKey: undefined, source: null }),
+        entry('s4', { rights: { holder: 'h', reference: 'r', expiresOn: '2020-01-01' } }),
+      ]),
+    });
+    expect(['s1', 's2', 's3', 's4', 'nope'].filter((id) => store.isPlayable(id, NOW))).toEqual(['s1']);
+  });
+
+  it('put changes what players get at once', () => {
+    const store = createSongStore({ catalogPath: write('m.json', [entry('s1'), entry('s2')]) });
+    const old = store.entry('s1');
+    if (!old) throw new Error('song missing');
+    store.put({ ...old, disabled: true });
+    expect(store.get('s1')).toBeUndefined();
+    expect(store.isPlayable('s1', NOW)).toBe(false);
+    expect(store.count([], NOW)).toBe(1);
+    expect(store.entries().map((e) => e.id)).toEqual(['s1', 's2']); // still there for the admin
+    store.put({ ...old, title: 'New title' });
+    expect(store.get('s1')?.title).toBe('New title');
   });
 
   it('throws a clear error on a malformed or unreadable file', () => {

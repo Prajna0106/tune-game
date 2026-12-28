@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { CatalogFileSchema, type CatalogEntry, type Song } from '@tune/shared';
-import type { SongStore } from './types';
+import type { CatalogEntry, Song } from '@tune/shared';
+import { loadCatalogFile } from './json-repository';
+import type { EditableSongStore } from './types';
 
-export type { SongStore } from './types';
+export type { CatalogRepository, EditableSongStore, SongStore } from './types';
 
 /** Local calendar-free rule: rights end at the start of `expiresOn` (UTC). On or before `now` means expired. */
-function isExpired(expiresOn: string | undefined, now: number): boolean {
+export function isExpired(expiresOn: string | undefined, now: number): boolean {
   if (expiresOn === undefined) return false;
   const end = Date.parse(expiresOn);
   if (Number.isNaN(end)) return true; // an unreadable date is treated as expired, so we fail closed
@@ -30,36 +30,40 @@ function toSong(entry: CatalogEntry, clipKey: string): Song {
   return song;
 }
 
-function loadCatalog(catalogPath: string): { entry: CatalogEntry; clipKey: string }[] {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(catalogPath, 'utf8'));
-  } catch (err) {
-    throw new Error(`Cannot read catalogue ${catalogPath}: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  const parsed = CatalogFileSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.slice(0, 5).map((i) => `${i.path.join('.')}: ${i.message}`);
-    throw new Error(`Catalogue ${catalogPath} is malformed: ${issues.join('; ')}`);
-  }
-  const ids = new Set<string>();
-  const out: { entry: CatalogEntry; clipKey: string }[] = [];
-  for (const entry of parsed.data) {
-    if (ids.has(entry.id)) throw new Error(`Catalogue ${catalogPath} is malformed: duplicate id ${entry.id}`);
-    ids.add(entry.id);
-    if (entry.disabled === true || !entry.clipKey) continue;
-    out.push({ entry, clipKey: entry.clipKey });
-  }
-  return out;
-}
+/**
+ * Keeps the catalogue in memory. Hides disabled songs, songs with no clip and songs whose rights have expired.
+ * With `catalogPath` it reads songs.json once.
+ */
+export function createSongStore(opts: { catalogPath: string } | { entries: CatalogEntry[] }): EditableSongStore {
+  const entries = new Map(
+    ('entries' in opts ? opts.entries : loadCatalogFile(opts.catalogPath)).map((e) => [e.id, e]),
+  );
+  let all: Song[] = [];
+  let byId = new Map<string, Song>();
+  /** What players can get, kept from `from` until the next song's rights end. The lobby asks for it on every change. */
+  let current: { from: number; until: number; songs: Song[]; packs: { id: string; count: number }[] } | null = null;
+  const refresh = (): void => {
+    all = [...entries.values()].flatMap((e) => (e.disabled !== true && e.clipKey ? [toSong(e, e.clipKey)] : []));
+    byId = new Map(all.map((s) => [s.id, s]));
+    current = null;
+  };
+  refresh();
 
-/** Loads and validates catalog/songs.json once. Hides disabled songs, songs with no clip and songs whose rights have expired. */
-export function createSongStore(opts: { catalogPath: string }): SongStore {
-  const all = loadCatalog(opts.catalogPath).map(({ entry, clipKey }) => toSong(entry, clipKey));
-  const byId = new Map(all.map((s) => [s.id, s]));
-
-  const playable = (now: number): Song[] => all.filter((s) => !isExpired(s.rights.expiresOn, now));
-  const inPacks = (songs: Song[], packs: readonly string[]): Song[] =>
+  const at = (now: number): NonNullable<typeof current> => {
+    if (current && now >= current.from && now < current.until) return current;
+    const songs = all.filter((s) => !isExpired(s.rights.expiresOn, now));
+    const counts = new Map<string, number>();
+    let until = Infinity;
+    for (const s of songs) {
+      if (s.rights.expiresOn !== undefined) until = Math.min(until, Date.parse(s.rights.expiresOn));
+      for (const p of new Set(s.packs)) counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+    const packs = [...counts].map(([id, count]) => ({ id, count })).sort((a, b) => a.id.localeCompare(b.id));
+    current = { from: now, until, songs, packs };
+    return current;
+  };
+  const playable = (now: number): readonly Song[] => at(now).songs;
+  const inPacks = (songs: readonly Song[], packs: readonly string[]): readonly Song[] =>
     packs.length === 0 ? songs : songs.filter((s) => s.packs.some((p) => packs.includes(p)));
 
   return {
@@ -83,10 +87,22 @@ export function createSongStore(opts: { catalogPath: string }): SongStore {
     get(id) {
       return byId.get(id);
     },
+    isPlayable(id, now) {
+      const song = byId.get(id);
+      return song !== undefined && !isExpired(song.rights.expiresOn, now);
+    },
+    entries() {
+      return [...entries.values()];
+    },
+    entry(id) {
+      return entries.get(id);
+    },
+    put(entry) {
+      entries.set(entry.id, entry);
+      refresh();
+    },
     packs(now) {
-      const counts = new Map<string, number>();
-      for (const s of playable(now)) for (const p of new Set(s.packs)) counts.set(p, (counts.get(p) ?? 0) + 1);
-      return [...counts].map(([id, count]) => ({ id, count })).sort((a, b) => a.id.localeCompare(b.id));
+      return at(now).packs.map((p) => ({ ...p }));
     },
   };
 }

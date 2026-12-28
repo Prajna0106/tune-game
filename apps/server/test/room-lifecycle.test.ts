@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { JOIN_RATE_PER_IP, REJOIN_GRACE_MS } from '@tune/shared';
 import { startHarness, settle, type Harness } from './helpers/harness';
-import { say, toElapsed } from './helpers/game';
+import { rejoin, say, toElapsed } from './helpers/game';
 
 let h: Harness;
 afterEach(async () => {
@@ -122,7 +122,7 @@ describe('rejoin, host and seats', () => {
     });
   });
 
-  it('rate limits room joins to 10 a minute per IP', async () => {
+  it('rate limits room joins per IP', async () => {
     h = await startHarness();
     const c = await h.connect();
     for (let i = 0; i < JOIN_RATE_PER_IP; i++) {
@@ -140,6 +140,22 @@ describe('rejoin, host and seats', () => {
       ok: false,
       code: 'ROOM_NOT_FOUND',
     });
+  });
+
+  it('coming back to a seat does not count as a join, a wrong token does', async () => {
+    h = await startHarness();
+    const [host, a] = await h.makeRoom(2, { maxPlayers: 2 });
+    const c = await h.connect();
+    const guess = (i: number) =>
+      c.emitAck('room:join', { code: host!.code, name: 'x', avatar: 0, sessionToken: `a-made-up-token-${i}` });
+    for (let i = 2; i < JOIN_RATE_PER_IP; i++) expect(await guess(i)).toEqual({ ok: false, code: 'ROOM_FULL' });
+    expect(await guess(0)).toEqual({ ok: false, code: 'RATE_LIMITED' });
+    let seat = a!;
+    for (let i = 0; i < 3; i++) {
+      seat.close();
+      seat = await rejoin(h, seat);
+    }
+    expect(await guess(0)).toEqual({ ok: false, code: 'RATE_LIMITED' });
   });
 
   it('closing a room leaves no timers running', async () => {

@@ -51,6 +51,11 @@ button {
   outline-color: var(--ink);
 }
 
+/* Headings take the focus when a screen opens. They are not controls, so they show no ring. */
+h1:focus {
+  outline: none;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -22,12 +22,13 @@
 }
 .avatars {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(var(--touch), 1fr));
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
 .avatar {
   min-height: var(--touch);
+  padding: 0;
   border: 2px solid transparent;
   border-radius: var(--radius-control);
   background: var(--deck);
@@ -57,4 +58,15 @@
 }
 .full {
   width: 100%;
+}
+.footer {
+  text-align: center;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  color: var(--label);
+  font-size: var(--text-small);
 }

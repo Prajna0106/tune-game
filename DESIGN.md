@@ -45,7 +45,7 @@ Both cover Latin and Devanagari. For other Indian scripts add the matching Noto 
 | Timer | `2.5rem` | Tabular numbers |
 | Heading | `1.5rem` | |
 | Body, chat, input | `1rem` minimum | Smaller input text makes iOS zoom in |
-| Small | `0.875rem` | Nothing smaller |
+| Small | `0.875rem` | Nothing smaller, except a masked word too long for the tape, which shrinks to fit |
 
 ## Space and shape
 
@@ -89,7 +89,7 @@ Player list, room code with **Copy link**, and settings. Only the host can edit 
 +------------------------+
 ```
 
-The tape shrinks when the keyboard opens. The timer, blanks and input must all stay visible.
+The tape shrinks when the keyboard opens. The timer, blanks and input must all stay visible. On short screens the reels go first, at 600 px high or less. Reactions and Skip go at 440 px or less on narrow screens. Long titles use smaller type.
 
 ### Reveal
 The label shows the full title, artist and artwork. Each player's points for the song appear beside their name. Lasts 7 seconds, with "Next song in 5".
@@ -115,9 +115,10 @@ Top three, full scoreboard, then every song played. Each song has a **Watch on Y
 | You are the DJ | "You picked this one. Watch them guess." No input |
 | You got it | Title on the label for you only, "+430", chat with others who got it |
 | Close | "Close" beside your own message; no one else sees it |
-| Someone disconnected | Name dimmed, "reconnecting" |
+| Someone disconnected | Avatar dimmed, "reconnecting". The name keeps its full contrast |
 | Joined mid-round | You can play the current song with the time left |
 | Lost connection | Bar at the top, "Reconnecting", input disabled |
+| Open in another tab | Bar at the top that says so, with **Play here** |
 
 Error text says what happened and what to do: "That room has ended. Create a new one."
 
@@ -140,4 +141,4 @@ Sound effects must never cover the song. During a round only your own correct gu
 - Chat is a polite live region; time is announced at 10 and 5 seconds only
 - The masked title has a text version, such as "3 words: 3, 4 and 2 letters"
 - Text contrast is at least 4.5 to 1
-- The room can add an artist hint so players who hear only part of the clip still have a chance
+- Language and decade are always shown, so players who hear only part of the clip still have a chance

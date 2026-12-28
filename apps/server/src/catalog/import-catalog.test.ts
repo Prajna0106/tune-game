@@ -23,10 +23,14 @@ vi.mock('../../../../packages/shared/src/matching', async (importOriginal) => {
 
 import { ImportRefusedError, importCatalog } from '../../../../scripts/import-catalog';
 
+// Cutting clips and scrypt are slow on a busy computer.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const repoRoot = path.resolve(__dirname, '../../../..');
 const sourceWav = path.join(repoRoot, 'catalog', 'sources', 'test_0001.wav');
 const haveSource = existsSync(sourceWav);
-const ffmpegOk = spawnSync('ffmpeg', ['-version']).status === 0;
+const ffmpeg = process.env.FFMPEG_PATH || 'ffmpeg';
+const ffmpegOk = spawnSync(ffmpeg, ['-version']).status === 0;
 const root = mkdtempSync(path.join(tmpdir(), 'tune-import-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -139,17 +143,24 @@ describe.skipIf(!haveSource || !ffmpegOk)('import with ffmpeg', () => {
     await importCatalog({ catalogPath, clipsDir, ...quiet });
     const key = (JSON.parse(readFileSync(catalogPath, 'utf8')) as { clipKey: string }[])[0]?.clipKey ?? '';
     const file = path.join(clipsDir, `${key}.mp3`);
-    const probe = spawnSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', file], { encoding: 'utf8' });
+    // ffmpeg itself reports the streams on stderr and writes the tags to stdout, so ffprobe is not needed.
+    const probe = spawnSync(ffmpeg, ['-hide_banner', '-i', file, '-f', 'ffmetadata', '-'], { encoding: 'utf8' });
     expect(probe.status).toBe(0);
-    const info = JSON.parse(probe.stdout) as { streams: { codec_type: string; sample_rate: string; channels: number; tags?: Record<string, string> }[]; format: { duration: string; tags?: Record<string, string> } };
-    expect(info.streams.map((s) => s.codec_type)).toEqual(['audio']);
-    expect(info.streams[0]?.sample_rate).toBe('44100');
-    expect(info.streams[0]?.channels).toBe(2);
-    expect(Math.abs(Number(info.format.duration) - 30)).toBeLessThan(0.1);
-    const tags = { ...info.format.tags, ...info.streams[0]?.tags };
-    for (const k of Object.keys(tags)) expect(['title', 'artist', 'album', 'comment', 'date', 'genre', 'track']).not.toContain(k.toLowerCase());
+    const input = probe.stderr.split('Output #0')[0] ?? '';
+    const streams = input.match(/Stream #0:\d.*/g) ?? [];
+    expect(streams).toHaveLength(1);
+    expect(streams[0]).toMatch(/Audio: mp3.*44100 Hz, stereo/);
+    const [, h, m, s] = /Duration: (\d+):(\d+):([\d.]+)/.exec(input) ?? [];
+    expect(Math.abs(Number(h) * 3600 + Number(m) * 60 + Number(s) - 30)).toBeLessThan(0.1);
+    expect(probe.stdout).not.toMatch(/^(title|artist|album|comment|date|genre|track)=/im);
     const bytes = readFileSync(file).toString('latin1');
     expect(bytes).not.toContain('Secret Title');
     expect(bytes).not.toContain('Secret Artist');
+  });
+
+  it('refuses a start that leaves less than a full clip', async () => {
+    const { catalogPath, clipsDir } = setup([entry('s1', { clipStart: 20 })]);
+    await expect(importCatalog({ catalogPath, clipsDir, ...quiet })).rejects.toThrow(/s1: the song has less than 30 seconds/);
+    expect(readdirSync(clipsDir)).toEqual([]);
   });
 });

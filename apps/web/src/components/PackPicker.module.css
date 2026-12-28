@@ -1,0 +1,62 @@
+.note {
+  margin: 0 0 var(--space-3);
+}
+.readonly {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chips {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--touch);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 2px solid var(--label);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--label);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.on {
+  border-color: var(--tape);
+  background: var(--tape);
+  color: var(--ink);
+}
+.on:focus-visible {
+  outline-color: var(--label);
+}
+.chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* Always there, so a chip keeps its width when it is switched on. */
+.tick {
+  width: 1em;
+  text-align: center;
+}
+.count {
+  font-size: var(--text-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.summary {
+  margin: 0;
+}
+.short {
+  color: var(--hot);
+  font-weight: 600;
+}

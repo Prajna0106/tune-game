@@ -14,3 +14,9 @@ export type ClipConfig = {
 export interface ClipService {
   urlFor(clipKey: string, now: number): Promise<string>;
 }
+
+/** Write side of the clip storage. Old clips are never deleted: a running game may still need them. */
+export interface ClipStore {
+  /** Copies a finished clip into storage. The caller removes `file`. */
+  save(clipKey: string, file: string): Promise<void>;
+}

@@ -1,3 +1,5 @@
+import type { PLAYER_REPORT_REASONS, SONG_REPORT_REASONS } from './constants';
+
 export type ErrorCode =
   | 'ROOM_NOT_FOUND'
   | 'ROOM_FULL'
@@ -8,7 +10,8 @@ export type ErrorCode =
   | 'TOO_FEW_SONGS'
   | 'RATE_LIMITED'
   | 'BAD_PAYLOAD'
-  | 'CLIPS_FAILED';
+  | 'CLIPS_FAILED'
+  | 'SERVER_FULL';
 
 export type Ack<T> = { ok: true; data: T } | { ok: false; code: ErrorCode };
 
@@ -43,6 +46,8 @@ export type PublicPlayer = {
   isDj: boolean;
   /** Got the current song right. Visible to all ("Asha got it"). */
   correct: boolean;
+  /** Votes to remove this player. They are removed when this reaches PublicState.kickVotesNeeded. */
+  kickVotes: number;
 };
 
 /** Revealed song. Sent only in round:end, game:end and the reveal/finished room:state. */
@@ -71,14 +76,43 @@ export type PublicRound = {
   /** Only for a player who rejoins, or joins, while the round is preparing or playing. */
   clipUrl?: string;
   djId: string | null;
+  /** Votes to skip this song. It is replaced when this reaches PublicState.votesNeeded. */
+  skipVotes: number;
+};
+
+/** Present in the picking phase (DJ mode). Titles are never here; the DJ gets them through dj:choices. */
+export type PublicPicking = {
+  djId: string;
+  endAt: number;
+  /** 1-based number of this song in the game */
+  index: number;
+  total: number;
+};
+
+export type PackCount = { id: string; count: number };
+
+/** Present in the lobby phase: what the host can choose from. */
+export type LobbyCatalog = {
+  packs: PackCount[];
+  /** Playable songs in the chosen packs */
+  available: number;
+  /** Songs a game with the current settings needs. DJ mode counts every seat, also of players who are reconnecting */
+  needed: number;
 };
 
 export type SelfState = {
   playerId: string;
   /** Set once this player got the song right. Title is allowed for them only. */
   correct: { points: number; title: string } | null;
+  /** Artist bonus for this song. The name is allowed for them only. */
+  artist: { points: number; name: string } | null;
   /** Their clip failed; they sit this song out. */
   clipFailed: boolean;
+  /** They left this song knowing the answer and joined again as a new player; they sit it out. */
+  knowsAnswer: boolean;
+  votedSkip: boolean;
+  /** Players this player has voted to remove */
+  votedKick: string[];
 };
 
 export type PublicState = {
@@ -88,6 +122,12 @@ export type PublicState = {
   phase: Phase;
   players: PublicPlayer[];
   round: PublicRound | null;
+  picking: PublicPicking | null;
+  lobby: LobbyCatalog | null;
+  /** Votes to skip a song: more than half of the connected players. */
+  votesNeeded: number;
+  /** Votes to remove a player: the same, but never fewer than 2. */
+  kickVotesNeeded: number;
   /** Present in the reveal phase (and kept after). */
   reveal: { song: RevealedSong; scores: RoundScore[]; nextAt: number } | null;
   /** Present in the finished phase. */
@@ -105,9 +145,16 @@ export type ChatMessage = { id: string; playerId: string; text: string; scope: C
 
 export type GuessResult =
   | { result: 'correct'; points: number; title: string }
+  | { result: 'artist'; points: number; name: string }
   | { result: 'close' };
 
 export type DjChoice = { title: string; artist: string };
+
+export type PlayerReportReason = (typeof PLAYER_REPORT_REASONS)[number];
+export type SongReportReason = (typeof SONG_REPORT_REASONS)[number];
+export type ReportPayload =
+  | { kind: 'player'; playerId: string; reason: PlayerReportReason }
+  | { kind: 'song'; songId: string; reason: SongReportReason };
 
 /** Server-only song. Never sent whole to any client. */
 export type Song = {

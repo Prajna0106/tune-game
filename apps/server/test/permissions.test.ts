@@ -25,10 +25,9 @@ describe('permissions and validation', () => {
     expect(await host!.emitAck('game:start')).toEqual({ ok: false, code: 'NOT_ALLOWED' });
   });
 
-  it('rejects mode dj, unknown settings keys and bad payloads', async () => {
+  it('rejects unknown settings keys and bad payloads', async () => {
     h = await startHarness();
     const [host] = await h.makeRoom(2);
-    expect(await host!.emitAck('room:settings', { mode: 'dj' })).toEqual({ ok: false, code: 'NOT_ALLOWED' });
     expect(await host!.emitAck('room:settings', { nope: 1 })).toEqual({ ok: false, code: 'BAD_PAYLOAD' });
     expect(await host!.emitAck('room:settings', { songCount: 7 })).toEqual({ ok: false, code: 'BAD_PAYLOAD' });
     expect(await host!.emitAck('chat:send', { text: 42 })).toEqual({ ok: false, code: 'BAD_PAYLOAD' });
@@ -36,7 +35,8 @@ describe('permissions and validation', () => {
       ok: false,
       code: 'BAD_PAYLOAD',
     });
-    expect(await host!.emitAck('dj:pick', { choice: 1 })).toEqual({ ok: false, code: 'NOT_ALLOWED' });
+    expect(await host!.emitAck('dj:pick', { choice: 3 })).toEqual({ ok: false, code: 'BAD_PAYLOAD' });
+    expect(await host!.emitAck('dj:pick', { choice: 1 })).toEqual({ ok: false, code: 'WRONG_PHASE' });
     const c = await h.connect();
     expect(await c.emitAck('room:create', { name: '   ', avatar: 0 })).toEqual({ ok: false, code: 'NAME_INVALID' });
     expect(await c.emitAck('room:create', { name: 'x'.repeat(17), avatar: 0 })).toEqual({

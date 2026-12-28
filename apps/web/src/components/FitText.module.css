@@ -1,0 +1,22 @@
+/* The box is measured, the text inside is sized: small enough that the longest word fits on one line and
+   the whole title on a few. */
+.box {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+.text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 0;
+  /* Smaller when the longest word is too wide, and when the whole title would need more than --fit-lines lines.
+     Lines are never full, so count on 80 percent of each. */
+  font-size: min(
+    var(--text-mask),
+    calc(100cqi / var(--fit-em, 1)),
+    max(var(--text-small), calc(100cqi * 0.8 * var(--fit-lines, 3) / var(--fit-total, 1)))
+  );
+  /* Last resort only. The size above already fits the longest word. */
+  overflow-wrap: anywhere;
+}

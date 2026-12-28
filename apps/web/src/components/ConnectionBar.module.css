@@ -1,13 +1,33 @@
 .bar {
-  position: relative;
+  position: sticky;
+  top: 0;
+  /* Over the open volume panel. A dialog is drawn above everything by the browser. */
+  z-index: 10;
   box-sizing: border-box;
   height: var(--bar-height);
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-3);
   padding: 0 var(--space-4);
   background: var(--hot);
   color: var(--ink);
   font-weight: 600;
   text-align: center;
+}
+/* A YouTube player may never be covered, so the bar does not follow the page while one is open. */
+:global(body:has(iframe)) .bar {
+  position: relative;
+}
+.here {
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.here:focus-visible {
+  outline-offset: -3px;
 }

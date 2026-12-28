@@ -1,4 +1,5 @@
 import {
+  ARTIST_WORD_MIN_LENGTH,
   IGNORABLE_MARK_RANGE,
   MATCH_CLOSE_MIN_LENGTH,
   MATCH_LIMIT_LONG,
@@ -76,6 +77,28 @@ export function compareGuess(guess: string, answer: string): MatchResult {
 }
 
 const RANK: Record<MatchResult, number> = { wrong: 0, close: 1, correct: 2 };
+
+/** The artist this text names, or null. Same typo rules as titles; close does not count. */
+export function matchArtist(guess: string, artists: readonly string[]): string | null {
+  return artists.find((name) => checkGuess(guess, { title: name, aliases: [] }) === 'correct') ?? null;
+}
+
+/** Cleaned text, once as it is and once with punctuation read as a space, so "Vale's" also gives "vale". */
+function cleanedForms(text: string): string[] {
+  return [text, text.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')].map(cleanText);
+}
+
+/** True if the text holds the whole name of an artist, or any longer word of one. Used to keep it out of open chat. */
+export function mentionsArtist(text: string, artists: readonly string[]): boolean {
+  const forms = cleanedForms(text);
+  const words = new Set(forms.flatMap((form) => form.split(' ')));
+  return artists.flatMap(cleanedForms).some(
+    (name) =>
+      name !== '' &&
+      (forms.some((form) => ` ${form} `.includes(` ${name} `)) ||
+        name.split(' ').some((word) => Array.from(word).length >= ARTIST_WORD_MIN_LENGTH && words.has(word))),
+  );
+}
 
 /** Clean both sides, compare with the title and every alias, return the best result. */
 export function checkGuess(guess: string, target: { title: string; aliases: string[] }): MatchResult {

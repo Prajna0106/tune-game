@@ -1,4 +1,6 @@
+/* Beside the score there is nothing to press by mistake, so the options button may look narrow here. */
 .scores {
+  --options-width: 20px;
   background: var(--deck-raised);
   border-radius: var(--radius-panel);
   padding: var(--space-2);
@@ -15,9 +17,9 @@
 .row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-height: var(--touch);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-2);
   border-radius: var(--radius-control);
   font-weight: 600;
 }
@@ -34,8 +36,14 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.nameLine {
+  display: flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  min-width: 0;
 }
 .name {
   min-width: 0;
@@ -43,21 +51,36 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.note {
-  font-size: 0.875rem;
+.notes {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  font-size: var(--text-small);
   font-weight: 400;
 }
-.away {
-  opacity: 0.75;
+.dj {
+  color: var(--tape);
+  font-weight: 600;
+}
+/* Only the picture is dimmed. The text keeps its contrast. */
+.away > :nth-child(2) {
+  opacity: 0.6;
 }
 .away .name {
   font-style: italic;
 }
 .tick {
+  /* Always there, so a tick moves nothing. */
+  flex: none;
+  width: 1rem;
+  text-align: center;
   color: var(--correct);
   font-weight: 700;
 }
 .score {
+  /* Four digits, so points moving from 900 to 1330 move nothing. */
+  min-width: 4ch;
+  text-align: right;
   font-family: var(--font-display);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -82,6 +105,7 @@
   }
   .row {
     flex: none;
+    max-width: 100%;
     scroll-snap-align: start;
     background: var(--deck);
   }

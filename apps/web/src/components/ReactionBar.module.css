@@ -1,0 +1,29 @@
+.bar {
+  display: flex;
+  flex: none;
+  align-self: center;
+  width: max-content;
+  border-radius: var(--radius-panel);
+  background: var(--label);
+}
+.reaction {
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.reaction:hover:not(:disabled),
+.reaction:active:not(:disabled) {
+  background: var(--tape);
+}
+.reaction:focus-visible {
+  outline-offset: -3px;
+}
+.reaction:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

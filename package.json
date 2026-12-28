@@ -11,7 +11,9 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
     "catalog:import": "tsx scripts/import-catalog.ts",
-    "catalog:test-sources": "node scripts/make-test-sources.mjs"
+    "catalog:test-sources": "node scripts/make-test-sources.mjs",
+    "catalog:to-db": "tsx scripts/catalog-to-db.ts",
+    "admin:password": "tsx scripts/admin-password.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/*.log
+.git
+.github
+.claude
+.worktrees
+*.env
+.env.*
+catalog/sources
+catalog/clips
+catalog/reports.json*
+coverage
+playwright-report
+test-results
+docs
+e2e

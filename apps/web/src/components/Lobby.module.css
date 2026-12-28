@@ -1,5 +1,5 @@
 .lobby {
-  max-width: 880px;
+  max-width: 960px;
   margin: 0 auto;
   padding: var(--space-5) var(--space-4) var(--space-7);
   display: flex;
@@ -30,12 +30,23 @@
 }
 .copied {
   min-width: 6rem;
-  color: var(--correct);
+}
+/* One tap or click selects all of it. */
+.link {
+  user-select: all;
+  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 .columns {
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-4);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 @media (min-width: 700px) {
   .columns {
@@ -61,19 +72,30 @@
   gap: var(--space-2);
   min-height: var(--touch);
 }
+/* Only the picture is dimmed. The text keeps its contrast. */
 .away {
-  opacity: 0.75;
   font-style: italic;
+}
+.away > :first-child {
+  opacity: 0.6;
 }
 .name {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.votes {
+  display: block;
+  line-height: 1.2;
+}
 .badge {
   font-size: var(--text-small);
   font-weight: 600;
   color: var(--tape);
+}
+.kick:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 .kick {
   min-height: var(--touch);

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderGame } from '../test-utils';
 import { Home } from './Home';
@@ -33,6 +33,51 @@ describe('Home', () => {
     expect(socket.sent).toHaveLength(0);
   });
 
+  it('ties the name problem to the name field and goes there', async () => {
+    renderGame(<Home {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Create room' }));
+    const name = screen.getByLabelText('Your name');
+    expect(name).toHaveFocus();
+    expect(name).toBeInvalid();
+    expect(name).toHaveAccessibleDescription('Use a name of 1 to 16 characters.');
+  });
+
+  it('Enter creates a room, or joins when there is a code, and unlocks the sound', async () => {
+    const plain = renderGame(<Home {...props} />);
+    await userEvent.type(screen.getByLabelText('Your name'), 'Asha{Enter}');
+    expect(plain.audio.calls.unlock).toBe(1);
+    expect(plain.socket.sent.map((s) => s.event)).toEqual(['room:create']);
+    plain.unmount();
+    const invited = renderGame(<Home {...props} initialCode="ABC234" />);
+    await userEvent.type(screen.getByLabelText('Your name'), 'Asha{Enter}');
+    expect(invited.audio.calls.unlock).toBe(1);
+    expect(invited.socket.sent.map((s) => s.event)).toEqual(['room:join']);
+    invited.socket.sent.length = 0;
+    await userEvent.type(screen.getByLabelText('Room code'), '{Enter}');
+    expect(invited.socket.sent.map((s) => s.event)).toEqual(['room:join']);
+  });
+
+  it('says why the player was sent here above the form', () => {
+    const { client } = renderGame(<Home {...props} />);
+    act(() => client.store.dispatch({ type: 'error', code: 'KICKED' }));
+    const position = screen.getByRole('alert').compareDocumentPosition(screen.getByRole('heading', { name: 'You' }));
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('Test sound keeps the focus while it plays, and plays once', async () => {
+    const { audio } = renderGame(<Home {...props} />);
+    let finish = () => undefined as void;
+    const play = vi.spyOn(audio, 'testSound').mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const button = screen.getByRole('button', { name: 'Test sound' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    expect(play).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(button).toHaveAttribute('aria-disabled', 'false');
+  });
+
   it('rejects a short room code locally', async () => {
     const { socket } = renderGame(<Home {...props} initialName="Asha" initialCode="AB" />);
     await userEvent.click(screen.getByRole('button', { name: 'Join' }));
@@ -64,5 +109,10 @@ describe('Home', () => {
     await userEvent.keyboard('{ArrowRight}');
     expect(radios[1]).toHaveAttribute('aria-checked', 'true');
     expect(radios[1]).toHaveFocus();
+  });
+
+  it('links to the privacy page', () => {
+    renderGame(<Home {...props} />);
+    expect(screen.getByRole('link', { name: 'Privacy and contact' })).toHaveAttribute('href', '/privacy');
   });
 });

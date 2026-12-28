@@ -1,0 +1,33 @@
+.skip {
+  min-width: 72px;
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 2px solid var(--label);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--label);
+  font-size: var(--text-small);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.skip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.voted {
+  background: var(--label);
+  color: var(--ink);
+  cursor: default;
+}
+@media (max-width: 899px) {
+  .skip {
+    /* Fills what the reactions leave, or its own line on a very narrow phone. */
+    flex: 1 0 auto;
+    padding: 0 var(--space-2);
+  }
+  .word,
+  .count {
+    display: block;
+  }
+}

@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CLIP_URL_TTL_SECONDS_MAX } from '@tune/shared';
-import { createClipService, parseRange, registerClipRoutes, type ClipConfig } from './index';
+import { createClipService, createClipStore, parseRange, registerClipRoutes, type ClipConfig } from './index';
 
 const KEY = 'abcdef0123456789abcdef0123456789';
 const BYTES = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256));
@@ -185,5 +187,54 @@ describe('s3 urls', () => {
       s3: { endpoint: 'https://s3.example.test', region: 'us-east-1', bucket: 'b', accessKeyId: 'A', secretAccessKey: 's' },
     });
     expect(new URL(await svc.urlFor(KEY, 0)).searchParams.get('X-Amz-Expires')).toBe(String(CLIP_URL_TTL_SECONDS_MAX));
+  });
+});
+
+describe('clip store', () => {
+  const file = path.join(dir, 'new-clip');
+  const NEW_KEY = 'fedcba9876543210fedcba9876543210';
+  beforeAll(() => writeFileSync(file, BYTES));
+
+  it('saves into the local folder, making it if needed, and leaves no temporary file', async () => {
+    const clipDir = path.join(dir, 'made', 'here');
+    const store = createClipStore({ ...config, clipDir });
+    await store.save(NEW_KEY, file);
+    expect(readdirSync(clipDir)).toEqual([`${NEW_KEY}.mp3`]);
+    expect(readFileSync(path.join(clipDir, `${NEW_KEY}.mp3`)).equals(BYTES)).toBe(true);
+    await expect(store.save(NEW_KEY.replace('f', '0'), path.join(dir, 'missing'))).rejects.toThrow();
+    expect(readdirSync(clipDir)).toEqual([`${NEW_KEY}.mp3`]);
+    await expect(store.save('../../escape', file)).rejects.toThrow('invalid clip key');
+    expect(existsSync(path.join(dir, 'escape.mp3'))).toBe(false);
+  });
+
+  it('puts the clip in the S3 bucket under its key, and fails when S3 refuses', async () => {
+    const seen: { line: string; type: string | undefined; body: Buffer }[] = [];
+    let status = 200;
+    const s3 = createServer((req, res) => {
+      const parts: Buffer[] = [];
+      req.on('data', (c: Buffer) => parts.push(c));
+      req.on('end', () => {
+        seen.push({ line: `${req.method} ${req.url?.split('?')[0]}`, type: req.headers['content-type'], body: Buffer.concat(parts) });
+        res.writeHead(status).end();
+      });
+    });
+    await new Promise<void>((done) => s3.listen(0, '127.0.0.1', done));
+    try {
+      const endpoint = `http://127.0.0.1:${(s3.address() as AddressInfo).port}`;
+      const store = createClipStore({
+        ...config,
+        storage: 's3',
+        s3: { endpoint, region: 'us-east-1', bucket: 'clips-bucket', accessKeyId: 'A', secretAccessKey: 's' },
+      });
+      await store.save(NEW_KEY, file);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ line: `PUT /clips-bucket/${NEW_KEY}.mp3`, type: 'audio/mpeg' });
+      expect(seen[0]?.body.equals(BYTES)).toBe(true);
+      status = 403;
+      await expect(store.save(NEW_KEY, file)).rejects.toThrow();
+    } finally {
+      s3.closeAllConnections();
+      s3.close();
+    }
   });
 });

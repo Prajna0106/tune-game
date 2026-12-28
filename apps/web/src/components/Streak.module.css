@@ -1,0 +1,9 @@
+.streak {
+  position: relative;
+  flex: none;
+  color: var(--tape);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}

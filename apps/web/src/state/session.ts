@@ -1,10 +1,60 @@
+import { ClientIdSchema } from '@tune/shared';
+import { CLIENT_ID_BYTES } from '../config';
+
 export type StoredSession = { code: string; sessionToken: string; playerId: string };
 export type StoredProfile = { name: string; avatar: number };
 
 const SESSION_KEY = 'tune.session';
 const PROFILE_KEY = 'tune.profile';
+const CLIENT_ID_KEY = 'tune.clientId';
 
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/**
+ * Storage that never throws. Browsers can block or fill up storage; the game then keeps values in memory,
+ * so everything still works until the page is closed. `open` is a function because even reading
+ * `window.localStorage` can throw.
+ */
+export function safeStorage(open: () => KeyValueStorage): KeyValueStorage {
+  const memory = new Map<string, string>();
+  const attempt = <T>(use: (s: KeyValueStorage) => T, fallback: T): T => {
+    try {
+      return use(open());
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    getItem: (key) => memory.get(key) ?? attempt((s) => s.getItem(key), null),
+    setItem: (key, value) => {
+      const saved = attempt((s) => {
+        s.setItem(key, value);
+        return true;
+      }, false);
+      if (saved) memory.delete(key);
+      else memory.set(key, value);
+    },
+    removeItem: (key) => {
+      memory.delete(key);
+      attempt((s) => s.removeItem(key), undefined);
+    },
+  };
+}
+
+function randomId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(CLIENT_ID_BYTES));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A random id this browser keeps, so a removed player cannot come straight back. Made on first use. */
+export function loadClientId(storage: KeyValueStorage): string {
+  const saved = ClientIdSchema.safeParse(storage.getItem(CLIENT_ID_KEY));
+  if (saved.success) return saved.data;
+  const id = randomId();
+  storage.setItem(CLIENT_ID_KEY, id);
+  return id;
+}
 
 function readJson(storage: KeyValueStorage, key: string): unknown {
   try {
@@ -47,12 +97,4 @@ export function loadProfile(storage: KeyValueStorage): StoredProfile | null {
 
 export function saveProfile(storage: KeyValueStorage, p: StoredProfile): void {
   storage.setItem(PROFILE_KEY, JSON.stringify(p));
-}
-
-/** Room code from an invite link: ?code=ABC234 or #/join/ABC234. */
-export function codeFromLocation(search: string, hash: string): string {
-  const fromQuery = new URLSearchParams(search).get('code');
-  if (fromQuery) return fromQuery.trim().toUpperCase();
-  const m = /^#\/join\/([^/?#]+)/.exec(hash);
-  return m?.[1] ? decodeURIComponent(m[1]).trim().toUpperCase() : '';
 }

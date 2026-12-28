@@ -1,8 +1,4 @@
 .title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: var(--text-mask);
-  line-height: 1.2;
   color: var(--ink);
   text-align: center;
 }
@@ -18,23 +14,19 @@
   white-space: nowrap;
   gap: 0.12em;
 }
-.blank,
-.letter,
-.punct {
-  display: inline-block;
-  min-width: 0.7em;
-  text-align: center;
-}
-.blank,
-.letter {
-  border-bottom: 0.1em solid var(--ink);
+/* A blank and a letter take the same space. With the gap this is MASK_CELL_EM in config.ts. */
+.cell {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  width: 0.8em;
   height: 1.25em;
-}
-.blank {
-  width: 0.7em;
+  border-bottom: 0.1em solid var(--ink);
 }
 .punct {
   min-width: 0.4em;
+  text-align: center;
 }
 .letter {
   animation: reveal var(--ms-hint) ease-out;

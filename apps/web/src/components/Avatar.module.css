@@ -9,3 +9,9 @@
   font-size: 1.125rem;
   line-height: 1;
 }
+.reaction {
+  background: var(--label);
+  outline: 2px solid var(--tape);
+  border-radius: var(--radius-control);
+  font-size: 1.25rem;
+}

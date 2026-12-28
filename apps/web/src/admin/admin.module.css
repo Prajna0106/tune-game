@@ -1,0 +1,341 @@
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-7);
+}
+.top {
+  padding: var(--space-2) 0 var(--space-3);
+}
+.brand {
+  color: var(--tape);
+  font-size: var(--text-heading);
+}
+.login {
+  max-width: 400px;
+  margin: var(--space-6) auto 0;
+}
+.loginNotice {
+  margin: 0 0 var(--space-3);
+}
+.full {
+  width: 100%;
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 2px solid var(--deck-raised);
+  margin-bottom: var(--space-4);
+}
+.tab {
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-weight: 600;
+}
+.tab[aria-current='page'] {
+  border-bottom-color: var(--tape);
+  color: var(--tape);
+}
+.logOut {
+  margin-left: auto;
+}
+
+/* Stays in view, so the result of a save at the bottom of a long form is seen. */
+.notices {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.noticeOk,
+.noticeError {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--label);
+  border: 2px solid currentcolor;
+  box-shadow: 0 0 0 var(--space-2) var(--deck);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.noticeOk {
+  color: var(--correct-ink);
+}
+.noticeError {
+  color: var(--hot-ink);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.heading {
+  font-size: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+.partHeading {
+  font-size: 1.25rem;
+  margin-bottom: var(--space-3);
+}
+.subHeading {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 1rem;
+  margin: 0 0 var(--space-2);
+}
+.retry {
+  margin-top: var(--space-3);
+}
+.plain {
+  margin: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.searchBox .filters {
+  margin-top: var(--space-3);
+}
+.chip {
+  min-height: var(--touch);
+  padding: 0 var(--space-3);
+  border: 2px solid var(--label);
+  border-radius: var(--radius-control);
+  background: transparent;
+}
+.chip[aria-pressed='true'] {
+  background: var(--label);
+  color: var(--ink);
+  font-weight: 600;
+}
+.count {
+  margin: var(--space-3) 0 0;
+}
+.summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.summary::before {
+  content: '▸';
+  margin-right: var(--space-2);
+}
+details[open] > .summary::before {
+  content: '▾';
+}
+.packs {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-1) var(--space-5);
+}
+.pack {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--deck);
+}
+.packName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.short {
+  color: var(--hot);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--label);
+  color: var(--ink);
+}
+.rowText {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.rowTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.rowDetail {
+  margin: 0;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0;
+}
+.badgeOk,
+.badgeBad {
+  font-size: var(--text-small);
+  font-weight: 600;
+  padding: 0 var(--space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-control);
+}
+.badgeOk {
+  color: var(--correct-ink);
+}
+.badgeBad {
+  color: var(--hot-ink);
+}
+.lightButton,
+.primaryButton,
+.dangerButton {
+  min-height: var(--touch);
+  padding: 0 var(--space-4);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+.primaryButton {
+  background: var(--tape);
+}
+.dangerButton {
+  background: var(--hot-ink);
+  border-color: var(--hot-ink);
+  color: var(--label);
+}
+.lightButton:disabled,
+.primaryButton:disabled,
+.dangerButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.field {
+  margin-bottom: var(--space-4);
+  scroll-margin: 96px;
+}
+.field input,
+.field textarea {
+  scroll-margin: 140px;
+}
+.field [aria-invalid='true'] {
+  border-color: var(--hot);
+}
+.hint {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-small);
+}
+.fieldError {
+  margin: 0;
+  color: var(--hot);
+  font-weight: 600;
+}
+.fieldError:not(:empty) {
+  margin: var(--space-1) 0 var(--space-2);
+}
+.textarea {
+  composes: input from '../styles/controls.module.css';
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 var(--space-4);
+}
+.field > .filters {
+  margin-top: var(--space-2);
+}
+.cutNote {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: var(--tape);
+  color: var(--ink);
+  font-weight: 600;
+}
+.fileRow,
+.buttonRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.file {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: var(--space-2);
+  border: 2px solid var(--label);
+  border-radius: var(--radius-control);
+}
+.audio {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+}
+.check input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: var(--tape);
+}
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  background: var(--deck);
+  border-top: 2px solid var(--deck-raised);
+}
+.saveState {
+  font-weight: 600;
+}

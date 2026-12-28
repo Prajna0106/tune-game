@@ -44,11 +44,11 @@ With hints on, players see one blank per letter from the start.
 
 | Time used | What appears |
 | --- | --- |
-| 0% | Blanks, plus language and decade |
+| 0% | Blanks |
 | 50% | About 20% of letters |
 | 75% | About 40% of letters in total |
 
-At least half the letters always stay hidden. Titles with 3 letters or fewer get no letter hints. With hints off, no blanks are shown.
+At least half the letters always stay hidden. Titles with 3 letters or fewer get no letter hints. With hints off, no blanks are shown. Language and decade are always shown.
 
 ## Scoring
 
@@ -125,13 +125,16 @@ Exact rules are in `ARCHITECTURE.md`.
 
 | Case | Behaviour |
 | --- | --- |
-| Clip fails for one player | They skip the song; their streak is kept |
+| Clip fails for one player | They skip the song; their streak is kept. The streak is not kept if the clip had already loaded, or if the failure comes more than 5 seconds into the song |
+| Someone disconnects while others have the answer | The song waits 5 seconds for them before ending early |
+| Everyone disconnects | The game waits for someone to come back, for up to 60 seconds |
 | Clip fails for everyone | Song is replaced and does not count |
 | DJ leaves mid-song | Song continues; the DJ earns nothing |
 | Everyone but one leaves | Game ends and shows results |
 | Joining mid-game | Allowed; starts with 0 points |
 | Two correct guesses together | The first to reach the server is first |
 | Player types the answer after getting it | Only players who got it, and the DJ, see it |
+| A game ends in the middle of a song | If anyone scored on it, the song counts and is listed in the results |
 | Packs have too few songs | Host sees how many there are and must add packs or shorten the game |
 
 ## Success measures

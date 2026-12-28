@@ -1,0 +1,28 @@
+.menu,
+.space {
+  flex: none;
+  width: var(--options-width, var(--touch));
+}
+.menu {
+  position: relative;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+/* Where it looks narrow it is still easy to hit: the touch area reaches over the text beside it. */
+.menu::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--touch);
+}
+.votes {
+  color: var(--hot);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
