@@ -27,7 +27,7 @@ describe('contract', () => {
     expect(RoomJoinSchema.safeParse({ code: 'ABC234', name: 'Asha', avatar: 0 }).success).toBe(true);
   });
   it('has a schema for every client event', () => {
-    expect(Object.keys(clientEventSchemas)).toHaveLength(14);
+    expect(Object.keys(clientEventSchemas)).toHaveLength(16);
     expect(ChatSendSchema.safeParse({ text: 'hi' }).success).toBe(true);
   });
 });

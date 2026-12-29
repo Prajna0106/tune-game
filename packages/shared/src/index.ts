@@ -7,3 +7,6 @@ export * from './scoring';
 export * from './matching';
 export * from './hints';
 export * from './clock';
+export * from './votes';
+export * from './profanity';
+export * from './admin';

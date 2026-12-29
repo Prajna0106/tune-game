@@ -1,0 +1,22 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.voted {
+  --accent: var(--ink);
+  --accent-edge: #000;
+  --on-accent: var(--label);
+}
+.note {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-soft);
+}
+.problem {
+  margin: 0;
+  color: var(--hot-ink);
+  font-weight: 700;
+}
+.remove {
+  --on-accent: var(--hot-ink);
+}

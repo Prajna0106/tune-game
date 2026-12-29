@@ -1,25 +1,38 @@
 import {
+  EVENT_RATE_COUNT,
+  EVENT_RATE_WINDOW_MS,
   JOIN_RATE_PER_IP,
   JOIN_RATE_WINDOW_MS,
+  REJOIN_RATE_PER_IP,
+  REPORT_RATE_COUNT,
+  REPORT_RATE_WINDOW_MS,
   clientEventSchemas,
   type Ack,
   type ClientEventName,
   type ErrorCode,
+  type ReportPayload,
+  type Settings,
 } from '@tune/shared';
-import { broadcastState, playAgain, startGame } from '../room/machine';
+import { logFailure } from '../room/log';
+import { handleChat, handleReaction } from '../room/chat';
+import { broadcastState, pickSong, playAgain, sendChoices, startGame } from '../room/machine';
 import type { Env, Room, ServerPlayer } from '../room/model';
-import { toPublicState } from '../room/public-state';
-import { KeyedLimiter } from '../room/rate-limit';
+import { KeyedLimiter, SlidingWindow } from '../room/rate-limit';
 import {
+  buildReport,
   createRoom,
-  handleChat,
   joinRoom,
   kickPlayer,
   markClip,
   markDisconnected,
   removeSeat,
+  seatByToken,
+  settleRoom,
   updateSettings,
+  voteKick,
+  voteSkip,
 } from '../room/room';
+import { clientAddress } from './net';
 import type { GameServer, GameSocket } from './types';
 
 type AckFn = (r: Ack<unknown>) => void;
@@ -28,11 +41,16 @@ type LooseSocket = { on(event: string, handler: (...args: unknown[]) => void): v
 
 const NAME_ISSUE = 'name';
 
-export function registerHandlers(io: GameServer, env: Env): void {
+export function registerHandlers(io: GameServer, env: Env, options: { trustProxy: boolean }): void {
+  // Per address, not per seat or socket: joining again does not reset them.
   const joinLimiter = new KeyedLimiter(JOIN_RATE_PER_IP, JOIN_RATE_WINDOW_MS);
+  const rejoinLimiter = new KeyedLimiter(REJOIN_RATE_PER_IP, JOIN_RATE_WINDOW_MS);
+  const reportLimiter = new KeyedLimiter(REPORT_RATE_COUNT, REPORT_RATE_WINDOW_MS);
 
   io.on('connection', (socket: GameSocket) => {
     const loose = socket as unknown as LooseSocket;
+    const address = clientAddress(socket.handshake, options.trustProxy);
+    const events = new SlidingWindow(EVENT_RATE_COUNT, EVENT_RATE_WINDOW_MS);
 
     const seatOf = (): Seat | null => {
       const { roomCode, playerId } = socket.data;
@@ -43,7 +61,7 @@ export function registerHandlers(io: GameServer, env: Env): void {
       return { room, player };
     };
 
-    /** Register a handler. Payload and ack are untrusted; the schema runs first. */
+    /** Register a handler. Payload and ack are untrusted; the rate limit and the schema run first. */
     const on = (
       event: ClientEventName,
       run: (payload: unknown, ack: AckFn) => void | Promise<void>,
@@ -51,6 +69,11 @@ export function registerHandlers(io: GameServer, env: Env): void {
       loose.on(event, (...args: unknown[]) => {
         const last = args[args.length - 1];
         const ack: AckFn = typeof last === 'function' ? (last as AckFn) : () => undefined;
+        const failed = (err: unknown): void => {
+          logFailure(event, err);
+          ack({ ok: false, code: 'BAD_PAYLOAD' });
+        };
+        if (!events.allow(env.clock.now())) return deny(ack, 'RATE_LIMITED');
         const raw = typeof args[0] === 'function' ? undefined : args[0];
         const parsed = clientEventSchemas[event].safeParse(raw);
         if (!parsed.success) {
@@ -58,10 +81,11 @@ export function registerHandlers(io: GameServer, env: Env): void {
           ack({ ok: false, code: nameIssue ? 'NAME_INVALID' : 'BAD_PAYLOAD' });
           return;
         }
-        Promise.resolve(run(parsed.data, ack)).catch((err: unknown) => {
-          console.error('handler error', event, err instanceof Error ? err.message : 'unknown');
-          ack({ ok: false, code: 'BAD_PAYLOAD' });
-        });
+        try {
+          run(parsed.data, ack)?.catch(failed);
+        } catch (err) {
+          failed(err);
+        }
       });
     };
 
@@ -80,9 +104,9 @@ export function registerHandlers(io: GameServer, env: Env): void {
 
     on('room:create', (p, ack) => {
       if (seatOf()) return deny(ack, 'NOT_ALLOWED');
-      if (!joinLimiter.allow(socket.handshake.address, env.clock.now())) return deny(ack, 'RATE_LIMITED');
-      const input = p as { name: string; avatar: number };
-      const r = createRoom(env, { ...input, socketId: socket.id });
+      if (!joinLimiter.allow(address, env.clock.now())) return deny(ack, 'RATE_LIMITED');
+      const input = p as { name: string; avatar: number; clientId?: string };
+      const r = createRoom(env, { ...input, socketId: socket.id, address });
       if (!r.ok) return deny(ack, r.code);
       bind(r.data.room, r.data.player);
       okAck(ack, { code: r.data.room.code, playerId: r.data.player.id, sessionToken: r.data.player.sessionToken });
@@ -91,9 +115,11 @@ export function registerHandlers(io: GameServer, env: Env): void {
 
     on('room:join', async (p, ack) => {
       if (seatOf()) return deny(ack, 'NOT_ALLOWED');
-      if (!joinLimiter.allow(socket.handshake.address, env.clock.now())) return deny(ack, 'RATE_LIMITED');
-      const input = p as { code: string; name: string; avatar: number; sessionToken?: string };
+      const input = p as { code: string; name: string; avatar: number; sessionToken?: string; clientId?: string };
       const room = env.registry.get(input.code);
+      // Coming back to a seat has its own, higher limit. A wrong token counts like any join, so it cannot be guessed.
+      const returning = room !== undefined && seatByToken(room, input.sessionToken) !== undefined;
+      if (!(returning ? rejoinLimiter : joinLimiter).allow(address, env.clock.now())) return deny(ack, 'RATE_LIMITED');
       if (!room) return deny(ack, 'ROOM_NOT_FOUND');
       const r = joinRoom(env, room, { ...input, socketId: socket.id });
       if (!r.ok) return deny(ack, r.code);
@@ -117,10 +143,9 @@ export function registerHandlers(io: GameServer, env: Env): void {
         }
       }
       okAck(ack, { playerId: player.id, sessionToken: player.sessionToken });
-      env.net.emitTo(player, 'room:state', toPublicState(room, player.id, env.clock.now()));
-      for (const other of room.players.values()) {
-        if (other.id !== player.id) env.net.emitTo(other, 'room:state', toPublicState(room, other.id, env.clock.now()));
-      }
+      broadcastState(env, room);
+      sendChoices(env, room, player); // only if this is the DJ, back while picking
+      settleRoom(env, room); // earlier votes count again, and a game that was waiting for someone goes on
     });
 
     on('room:leave', () => {
@@ -131,10 +156,9 @@ export function registerHandlers(io: GameServer, env: Env): void {
     on('room:settings', (p, ack) => {
       const seat = seatOf();
       if (!seat) return deny(ack, 'NOT_ALLOWED');
-      const r = updateSettings(seat.room, seat.player.id, p as Parameters<typeof updateSettings>[2]);
+      const r = updateSettings(env, seat.room, seat.player.id, p as Partial<Settings>);
       if (!r.ok) return deny(ack, r.code);
       okAck(ack);
-      broadcastState(env, seat.room);
     });
 
     on('room:kick', (p, ack) => {
@@ -179,14 +203,53 @@ export function registerHandlers(io: GameServer, env: Env): void {
       okAck(ack);
     });
 
-    // Version 1 features: accepted by the schema, not built yet.
-    on('reaction:send', () => undefined);
-    on('dj:pick', (_p, ack) => deny(ack, 'NOT_ALLOWED'));
-    on('round:voteSkip', (_p, ack) => deny(ack, 'NOT_ALLOWED'));
+    on('reaction:send', (p) => {
+      const seat = seatOf();
+      if (seat) handleReaction(env, seat.room, seat.player, (p as { emoji: string }).emoji);
+    });
+
+    on('dj:pick', (p, ack) => {
+      const seat = seatOf();
+      if (!seat) return deny(ack, 'NOT_ALLOWED');
+      const code = pickSong(env, seat.room, seat.player.id, (p as { choice: number }).choice);
+      if (code) return deny(ack, code);
+      okAck(ack);
+    });
+
+    on('round:voteSkip', (p, ack) => {
+      const seat = seatOf();
+      if (!seat) return deny(ack, 'NOT_ALLOWED');
+      const r = voteSkip(env, seat.room, seat.player.id, (p as { roundId: string }).roundId);
+      if (!r.ok) return deny(ack, r.code);
+      okAck(ack);
+    });
+
+    on('room:voteKick', (p, ack) => {
+      const seat = seatOf();
+      if (!seat) return deny(ack, 'NOT_ALLOWED');
+      const r = voteKick(env, seat.room, seat.player.id, (p as { playerId: string }).playerId);
+      if (!r.ok) return deny(ack, r.code);
+      okAck(ack);
+    });
+
+    on('report:send', async (p, ack) => {
+      const seat = seatOf();
+      if (!seat) return deny(ack, 'NOT_ALLOWED');
+      const now = env.clock.now();
+      const report = buildReport(seat.room, seat.player.id, p as ReportPayload);
+      if (!report) return deny(ack, 'NOT_ALLOWED');
+      if (!reportLimiter.allow(address, now)) return deny(ack, 'RATE_LIMITED');
+      await env.reports.add(report, now);
+      okAck(ack);
+    });
 
     socket.on('disconnect', () => {
-      const seat = seatOf();
-      if (seat) markDisconnected(env, seat.room, seat.player.id);
+      try {
+        const seat = seatOf();
+        if (seat) markDisconnected(env, seat.room, seat.player.id);
+      } catch (err) {
+        logFailure('disconnect', err);
+      }
     });
   });
 }

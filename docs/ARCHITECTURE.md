@@ -16,14 +16,16 @@ The server owns the game. Browsers download clips straight from storage so the g
 apps/
   web/src/
     audio/        clock sync, preload, scheduled playback
-    screens/      Home, Lobby, Round, Results
-    components/
+    components/   screens (Home, Lobby, Picking, Round, Reveal, Results) and their parts
     state/        store fed by socket events
+  web/src/admin, legal, share     admin page, privacy page, share image
   server/src/
     socket/       handlers: validate, check permission, call the room
     room/         room.ts, machine.ts, timers.ts, registry.ts
-    catalog/      SongStore interface and implementations
-    clips/        signed URLs
+    catalog/      songs in Postgres or songs.json, held in memory
+    clips/        signed URLs, cutting clips
+    reports/      reports from players
+    admin/        login and admin HTTP API, see ADMIN.md
 packages/shared/src/
   events.ts  schemas.ts  constants.ts  scoring.ts  matching.ts  hints.ts
 catalog/
@@ -47,7 +49,9 @@ lobby -> [picking] -> preparing -> playing -> reveal -> (next song or) finished 
 | `reveal` | Time runs out | 7 s |
 | `finished` | Host chooses play again | room closes after 10 min |
 
-If no one is ready when `preparing` ends, replace the song. After 3 failures in a row, return to the lobby with an error.
+If no guesser is ready when `preparing` ends, replace the song. After 3 failures in a row, return to the lobby with an error. A skipped or failed song does not count; see items 23 to 29 in `DECISIONS.md`.
+
+An idle lobby closes after 30 minutes.
 
 ## Data
 
@@ -139,7 +143,11 @@ Compare with the title and every alias and take the best result. If a title or a
 | Guesser | Close | Everyone sees the message; only the sender sees "Close" |
 | Guesser | Correct | No one; everyone sees "Asha got it" |
 | Already correct | Anything | Others who are correct, and the DJ |
-| DJ | Anything while playing | Rejected |
+| Has the artist bonus but not the title | A message with any word of 4 or more letters from the artist's name | Only players with both title and artist, and the DJ |
+| Has the title but not the artist, bonus on | Anything | Others who have the title, and the DJ |
+| Clip failed | Anything | Only players with everything there is to get, and the DJ |
+| Guesser, artist bonus on | The right artist | No one; the sender gets the bonus |
+| DJ | Anything from picking until the reveal | Rejected |
 
 A close guess is shown to everyone, as in Skribbl. If testing shows this gives too much away, hide it.
 
@@ -149,7 +157,9 @@ A close guess is shown to everyone, as in Skribbl. If testing shows this gives t
 - Tags are removed from clip files
 - Storage does not allow listing files
 - At most 5 messages in 3 seconds per player, 120 characters each
-- At most 10 room joins a minute per IP address
+- At most 30 room creates and joins a minute per IP address, enough for full rooms on one network. Coming back to a seat with a valid token has its own limit of 120 a minute
+- At most 100 open connections and 20 open rooms per IP address
+- A client that stops reading is disconnected once 256 KB is waiting for it
 - Song-recognition apps cannot be blocked. Speed scoring makes them less useful
 
 ## Security
@@ -179,4 +189,4 @@ To grow past one server, keep each room on one server and route players by room 
 | Web Audio API | Can start at an exact moment | `<audio>` starts less precisely |
 | Socket.IO | Reconnection, rooms and acknowledgements built in | Plain WebSocket, more to write |
 | Rooms in memory | Simple and fast; games are short | Redis from the start |
-| JSON catalogue first | No database needed to play a first game | Postgres from day one |
+| JSON catalogue or Postgres | No database needed to play or develop; Postgres for a real catalogue | Postgres only |

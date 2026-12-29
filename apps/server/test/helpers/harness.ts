@@ -1,13 +1,15 @@
 import { io as ioClient, type Socket } from 'socket.io-client';
 import type { Ack, Settings } from '@tune/shared';
-import { createApp, type AppHandle } from '../../src/app';
-import type { GameLogic } from '../../src/room/logic';
+import { createApp, type AppDeps, type AppHandle } from '../../src/app';
 import { FakeClock } from './fake-clock';
-import { makeClips, makeSongStore, makeSongs, testLogic, type FakeClips } from './fakes';
+import { makeClips, makeReports, makeSongStore, makeSongs, type FakeClips, type FakeReports, type FakeSongs } from './fakes';
 import type { Song } from '@tune/shared';
 
 export const ORIGIN = 'http://localhost:5173';
 const WAIT_MS = 3000;
+
+/** The browser id makeRoom gives to the player at this position. */
+export const clientIdOf = (i: number): string => `browser-id-of-player-${i}`;
 
 type Logged = { event: string; payload: unknown };
 
@@ -100,9 +102,11 @@ export type Harness = {
   clock: FakeClock;
   clips: FakeClips;
   songs: Song[];
+  store: FakeSongs;
+  reports: FakeReports;
   handle: AppHandle;
   clients: TestClient[];
-  connect(opts?: { origin?: string }): Promise<TestClient>;
+  connect(opts?: { origin?: string; headers?: Record<string, string> }): Promise<TestClient>;
   /** Host creates a room, the others join it. Returns all clients, host first. */
   makeRoom(players: number, settings?: Partial<Settings>): Promise<TestClient[]>;
   /** Start a game and get every client to round:start. Returns the roundId. */
@@ -110,16 +114,20 @@ export type Harness = {
   stop(): Promise<void>;
 };
 
-export async function startHarness(opts: { songCount?: number; logic?: GameLogic } = {}): Promise<Harness> {
+export async function startHarness(opts: { songs?: Song[]; songCount?: number; trustProxy?: boolean; registerRoutes?: AppDeps['registerRoutes'] } = {}): Promise<Harness> {
   const clock = new FakeClock();
   const clips = makeClips();
-  const songs = makeSongs(opts.songCount);
+  const songs = opts.songs ?? makeSongs(opts.songCount);
+  const store = makeSongStore(songs);
+  const reports = makeReports();
   const handle = await createApp({
-    songs: makeSongStore(songs),
+    songs: store,
     clips,
+    reports,
     webOrigin: ORIGIN,
     clock,
-    logic: opts.logic ?? testLogic,
+    trustProxy: opts.trustProxy,
+    registerRoutes: opts.registerRoutes,
     random: () => 0.5,
   });
   const port = await handle.listen(0, '127.0.0.1');
@@ -131,7 +139,7 @@ export async function startHarness(opts: { songCount?: number; logic?: GameLogic
       transports: ['websocket'],
       forceNew: true,
       reconnection: false,
-      extraHeaders: { origin: o.origin ?? ORIGIN },
+      extraHeaders: { origin: o.origin ?? ORIGIN, ...o.headers },
     });
     await new Promise<void>((resolve, reject) => {
       socket.once('connect', () => resolve());
@@ -147,6 +155,7 @@ export async function startHarness(opts: { songCount?: number; logic?: GameLogic
     const created = await host.emitAck<{ code: string; playerId: string; sessionToken: string }>('room:create', {
       name: 'Host',
       avatar: 0,
+      clientId: clientIdOf(0),
     });
     if (!created.ok) throw new Error(`create failed ${created.code}`);
     host.code = created.data.code;
@@ -159,6 +168,7 @@ export async function startHarness(opts: { songCount?: number; logic?: GameLogic
         code: host.code,
         name: `P${i}`,
         avatar: i,
+        clientId: clientIdOf(i),
       });
       if (!r.ok) throw new Error(`join failed ${r.code}`);
       c.code = host.code;
@@ -194,6 +204,8 @@ export async function startHarness(opts: { songCount?: number; logic?: GameLogic
     clock,
     clips,
     songs,
+    store,
+    reports,
     handle,
     clients,
     connect,

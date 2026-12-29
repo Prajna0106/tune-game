@@ -39,6 +39,9 @@ DJ, with others scoring 400, 200 and 0: 100 points.
 - Hints never reveal more than half the letters, and never change a letter already shown
 - A Hindi title is masked by whole written characters
 - The clock offset is right when the client clock is 5 minutes fast or slow
+- The artist is matched by whole name, and never by a part of it
+- The votes needed to skip a song or remove a player
+- Masked words in names and chat, in English and Hindi
 
 ## Socket tests
 
@@ -52,14 +55,35 @@ Start a real server with several clients and a fake clock.
 - Rejoining within 60 seconds keeps the score; after that it does not
 - Host leaves: another player becomes host
 - Closing a room leaves no timers running
+- DJ mode: turn order, choices, a DJ who leaves or disconnects in each phase, scoring
+- Artist bonus: both orders, early end, and only the player who named the artist learns the name
+- Votes: a skipped song gives nobody points and is replaced; a removed player cannot come back in the same browser
+- Reports: a song only after its reveal; a rights complaint cannot be pushed out of the list
+- Everyone offline: no song and no DJ turn is lost
+- Limits per event, address, room and server
+
+### Admin and storage tests
+Some tests need a program that may be missing on your computer. They are skipped without it, and CI always runs them.
+
+| Variable | Needed for |
+| --- | --- |
+| `TEST_DATABASE_URL` | The Postgres catalogue and reports. Each test file makes its own schema and drops it afterwards. |
+| `FFMPEG_PATH`, or `ffmpeg` on the path | Cutting clips in the import and on the admin page |
+
+For Postgres, `docker run --rm -d --name tune-test-pg -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:18` and `TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/postgres` are enough.
 
 ## Browser tests
 
-Playwright, with two browser windows and a short test clip:
+Playwright, with two or more browser windows and the test clips. `pnpm test:e2e` starts its own server and web page on ports 3201 and 5273, with a copy of the catalogue, so it never changes `catalog/songs.json`:
 
 1. Create, join by link, play 5 songs, reach results, play again
-2. Refresh mid-song and continue
+2. Refresh mid-song: same seat, same score, and the game continues
 3. Mobile width: input, timer and blanks visible
+4. DJ mode: each player picks once, the other guesses, both score
+5. Packs, artist bonus, reactions and a skip vote
+6. Two of three players vote one out, and that browser cannot come back
+7. Admin: log in, disable a song, and the lobby has fewer songs
+8. The privacy page opens from the start screen
 
 ## Release check by hand
 
@@ -72,5 +96,9 @@ Playwright, with two browser windows and a short test clip:
 - [ ] Whole game using only the keyboard
 - [ ] Reduced motion turned on
 - [ ] Very long title, and a title in Hindi
+- [ ] Screen reader: join, guess, and hear the result of each guess
+- [ ] Sharing the score picture works on a phone, and on a desktop it downloads
+- [ ] A YouTube video plays on the results screen, and nothing loads from YouTube before the tap
+- [ ] `/admin` is reached only over HTTPS, with a long random password
 - [ ] Every song in the catalogue has a rights entry
 - [ ] Downloaded clip shows no title in its file name or tags

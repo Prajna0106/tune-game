@@ -1,6 +1,7 @@
 import type { ClientToServerEvents, ServerToClientEvents } from '@tune/shared';
 
-export type ConnectionStatus = 'connected' | 'reconnecting' | 'disconnected';
+/** 'replaced': the same seat was taken by another tab. The socket stays closed until connect() is called. */
+export type ConnectionStatus = 'connected' | 'reconnecting' | 'replaced' | 'disconnected';
 
 /** The only thing the UI knows about the network. Real and fake sockets both implement it. */
 export interface GameSocket {

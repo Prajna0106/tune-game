@@ -1,25 +1,17 @@
 // Cuts clips for catalog/songs.json. See docs/MUSIC.md "Cutting clips".
-import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CatalogEntrySchema, CLIP_LENGTH_MS, cleanText } from '../packages/shared/src/index';
-
-/** Random bytes in a clip key. 16 bytes = 32 hex chars, never derived from the song. */
-const CLIP_KEY_BYTES = 16;
-const FADE_IN_SECONDS = 0.05;
-const FADE_OUT_SECONDS = 0.5;
-const SAMPLE_RATE_HZ = 44_100;
-const CHANNELS = 2;
-const BITRATE = '128k';
-const LOUDNORM = 'loudnorm=I=-16:TP=-1.5:LRA=11';
-const JSON_INDENT = 2;
+import { writeJsonAtomic } from '../apps/server/src/catalog/json-file';
+import { cutClip, makeClipKey } from '../apps/server/src/clips/cut';
+import { resolveSource } from '../apps/server/src/clips/sources';
+import { loadEnv, readConfig } from '../apps/server/src/config';
+import { CatalogEntrySchema, cleanText } from '../packages/shared/src/index';
 
 export type ImportOptions = {
   catalogPath: string;
-  /** Folder that `source` paths are relative to. Defaults to the folder of songs.json. */
-  sourcesRoot?: string;
+  /** Folder that "sources/..." means. Defaults to the sources folder next to songs.json. */
+  sourceDir?: string;
   clipsDir: string;
   ffmpegPath?: string;
   makeKey?: () => string;
@@ -34,37 +26,6 @@ export class ImportRefusedError extends Error {
     super(`Import refused:\n- ${problems.join('\n- ')}`);
     this.name = 'ImportRefusedError';
   }
-}
-
-export function defaultMakeKey(): string {
-  return randomBytes(CLIP_KEY_BYTES).toString('hex');
-}
-
-export function buildFfmpegArgs(source: string, clipStart: number, output: string): string[] {
-  const lengthSeconds = CLIP_LENGTH_MS / 1000;
-  const fadeOutStart = lengthSeconds - FADE_OUT_SECONDS;
-  const filter = `${LOUDNORM},afade=t=in:d=${FADE_IN_SECONDS},afade=t=out:st=${fadeOutStart}:d=${FADE_OUT_SECONDS}`;
-  return [
-    '-y', '-hide_banner', '-loglevel', 'error',
-    '-ss', String(clipStart), '-t', String(lengthSeconds), '-i', source,
-    '-map', '0:a:0', '-map_metadata', '-1',
-    '-af', filter,
-    '-ar', String(SAMPLE_RATE_HZ), '-ac', String(CHANNELS), '-b:a', BITRATE,
-    '-write_id3v2', '0', '-fflags', '+bitexact',
-    output,
-  ];
-}
-
-function runFfmpeg(ffmpegPath: string, args: string[]): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(ffmpegPath, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-    let stderr = '';
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString();
-    });
-    child.on('error', (err) => reject(new Error(`could not run ${ffmpegPath}: ${err.message}`)));
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited with ${code}: ${stderr.trim()}`))));
-  });
 }
 
 type RawEntry = Record<string, unknown>;
@@ -115,9 +76,9 @@ function validate(raw: unknown): { entries: RawEntry[]; problems: string[] } {
 export async function importCatalog(opts: ImportOptions): Promise<ImportResult> {
   const log = opts.log ?? ((m: string) => console.warn(m));
   const warn = opts.warn ?? ((m: string) => console.warn(`warning: ${m}`));
-  const makeKey = opts.makeKey ?? defaultMakeKey;
-  const ffmpegPath = opts.ffmpegPath ?? process.env.FFMPEG_PATH ?? 'ffmpeg';
-  const sourcesRoot = opts.sourcesRoot ?? path.dirname(opts.catalogPath);
+  const makeKey = opts.makeKey ?? makeClipKey;
+  const ffmpegPath = opts.ffmpegPath ?? (process.env.FFMPEG_PATH || 'ffmpeg');
+  const sourceDir = opts.sourceDir ?? path.join(path.dirname(opts.catalogPath), 'sources');
 
   const raw: unknown = JSON.parse(readFileSync(opts.catalogPath, 'utf8'));
   const { entries, problems } = validate(raw);
@@ -136,9 +97,9 @@ export async function importCatalog(opts: ImportOptions): Promise<ImportResult> 
       next.push(entry);
       continue;
     }
-    const source = path.resolve(sourcesRoot, e.source);
-    if (!existsSync(source)) {
-      warn(`${e.id}: source file missing (${source}); skipped`);
+    const source = e.source === null ? null : resolveSource(sourceDir, e.source);
+    if (source === null || !existsSync(source)) {
+      warn(`${e.id}: source file missing (${e.source ?? 'none uploaded yet'}); skipped`);
       result.missingSources.push(e.id);
       next.push(entry);
       continue;
@@ -152,7 +113,7 @@ export async function importCatalog(opts: ImportOptions): Promise<ImportResult> 
     const output = path.join(opts.clipsDir, `${clipKey}.mp3`);
     const tmp = path.join(opts.clipsDir, `${clipKey}.tmp.mp3`);
     try {
-      await runFfmpeg(ffmpegPath, buildFfmpegArgs(source, e.clipStart, tmp));
+      await cutClip({ ffmpegPath, source, clipStart: e.clipStart, output: tmp });
       renameSync(tmp, output);
     } catch (err) {
       rmSync(tmp, { force: true });
@@ -164,17 +125,20 @@ export async function importCatalog(opts: ImportOptions): Promise<ImportResult> 
   }
 
   if (result.cut.length > 0) {
-    writeFileSync(opts.catalogPath, `${JSON.stringify(next, null, JSON_INDENT)}\n`);
+    await writeJsonAtomic(opts.catalogPath, next);
   }
   return result;
 }
 
 const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  loadEnv();
+  const config = readConfig(process.env);
   importCatalog({
-    catalogPath: path.join(root, 'catalog', 'songs.json'),
-    clipsDir: path.join(root, 'catalog', 'clips'),
+    catalogPath: config.catalogPath,
+    sourceDir: config.sourceDir,
+    clipsDir: config.clips.clipDir,
+    ffmpegPath: config.ffmpegPath,
     log: (m) => console.warn(m),
   })
     .then((r) => console.warn(`done: ${r.cut.length} cut, ${r.skipped.length} unchanged, ${r.missingSources.length} missing source`))

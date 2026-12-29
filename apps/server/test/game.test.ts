@@ -99,7 +99,7 @@ describe('a whole game', () => {
     expect((await host!.emitAck('game:again')).ok).toBe(true);
     await host!.waitFor('room:state', (s: PublicState) => s.phase === 'lobby');
     expect(scoreOf(host, host!.playerId)).toBe(0);
-    expect(h.clock.pending).toBe(0);
+    expect(h.clock.pending).toBe(1); // only the idle timer of the lobby
   });
 
   it('closes a finished room after 10 minutes', async () => {
@@ -186,7 +186,7 @@ describe('start and preparing', () => {
     h.clock.advance(PREPARING_MS);
     const s = await a!.waitFor<PublicState>('room:state', (x: PublicState) => x.phase === 'lobby' && x.notice === 'CLIPS_FAILED');
     expect(s.notice).toBe('CLIPS_FAILED');
-    expect(h.clock.pending).toBe(0);
+    expect(h.clock.pending).toBe(1); // only the idle timer of the lobby
   });
 
   it('replaces the song at once when the clip fails for everyone', async () => {

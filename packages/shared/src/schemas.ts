@@ -9,11 +9,13 @@ import {
   MIN_TURNS_PER_PLAYER,
   NAME_MAX_LENGTH,
   NAME_MIN_LENGTH,
+  PLAYER_REPORT_REASONS,
   REACTION_EMOJIS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   ROUND_TIME_OPTIONS_MS,
   SONG_COUNT_OPTIONS,
+  SONG_REPORT_REASONS,
 } from './constants';
 
 const literalUnion = <T extends readonly number[]>(values: T) =>
@@ -29,6 +31,8 @@ export const RoomCodeSchema = z
   .refine((c) => [...c].every((ch) => ROOM_CODE_ALPHABET.includes(ch)), { message: 'bad room code' });
 export const SessionTokenSchema = z.string().min(16).max(200);
 export const IdSchema = z.string().min(1).max(64);
+/** Random id kept in the browser, so a removed player cannot come straight back. Never sent to other players. */
+export const ClientIdSchema = z.string().min(16).max(64);
 
 export const SettingsSchema = z.object({
   maxPlayers: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS_LIMIT),
@@ -43,14 +47,24 @@ export const SettingsSchema = z.object({
 export const PartialSettingsSchema = SettingsSchema.partial().strict();
 
 export const ClockPingSchema = z.object({ sentAt: z.number().finite() });
-export const RoomCreateSchema = z.object({ name: NameSchema, avatar: AvatarSchema });
+export const RoomCreateSchema = z.object({
+  name: NameSchema,
+  avatar: AvatarSchema,
+  clientId: ClientIdSchema.optional(),
+});
 export const RoomJoinSchema = z.object({
   code: RoomCodeSchema,
   name: NameSchema,
   avatar: AvatarSchema,
   sessionToken: SessionTokenSchema.optional(),
+  clientId: ClientIdSchema.optional(),
 });
 export const RoomKickSchema = z.object({ playerId: IdSchema });
+export const VoteKickSchema = z.object({ playerId: IdSchema });
+export const ReportSendSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('player'), playerId: IdSchema, reason: z.enum(PLAYER_REPORT_REASONS) }),
+  z.object({ kind: z.literal('song'), songId: IdSchema, reason: z.enum(SONG_REPORT_REASONS) }),
+]);
 export const DjPickSchema = z.object({ choice: z.union([z.literal(0), z.literal(1), z.literal(2)]) });
 export const ClipReadySchema = z.object({ roundId: IdSchema });
 export const ClipFailedSchema = z.object({ roundId: IdSchema });
@@ -60,7 +74,7 @@ export const ReactionSendSchema = z.object({ emoji: z.enum(REACTION_EMOJIS) });
 export const VoteSkipSchema = z.object({ roundId: IdSchema });
 export const EmptySchema = z.undefined().or(z.null()).or(z.object({}).strict());
 
-/** Catalogue entry as stored in catalog/songs.json. */
+/** Catalogue entry as stored in catalog/songs.json or Postgres. */
 export const CatalogEntrySchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -69,7 +83,8 @@ export const CatalogEntrySchema = z.object({
   language: z.string().min(1),
   year: z.number().int(),
   packs: z.array(z.string()).default([]),
-  source: z.string().min(1),
+  /** null until an audio file has been uploaded on the admin page. */
+  source: z.string().min(1).nullable(),
   clipStart: z.number().min(0),
   clipKey: z.string().min(8).optional(),
   artworkUrl: z.string().url().nullable().optional(),
@@ -92,6 +107,8 @@ export const clientEventSchemas = {
   'room:leave': EmptySchema,
   'room:settings': PartialSettingsSchema,
   'room:kick': RoomKickSchema,
+  'room:voteKick': VoteKickSchema,
+  'report:send': ReportSendSchema,
   'game:start': EmptySchema,
   'dj:pick': DjPickSchema,
   'clip:ready': ClipReadySchema,

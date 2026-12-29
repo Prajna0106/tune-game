@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const ERROR_MESSAGES: Record<ErrorCode, string | null> = {
   ROOM_NOT_FOUND: 'That room has ended. Create a new one.',
   ROOM_FULL: 'This room is full.',
-  KICKED: 'The host removed you from this room.',
+  KICKED: 'You were removed from this room.',
   NAME_INVALID: 'Use a name of 1 to 16 characters.',
   NOT_ALLOWED: null,
   WRONG_PHASE: null,
@@ -30,4 +30,5 @@ export const ERROR_MESSAGES: Record<ErrorCode, string | null> = {
   RATE_LIMITED: 'Slow down a little.',
   BAD_PAYLOAD: null,
   CLIPS_FAILED: "The songs couldn't be loaded. Try starting again.",
+  SERVER_FULL: 'Too many rooms are open. Try again in a few minutes.',
 };

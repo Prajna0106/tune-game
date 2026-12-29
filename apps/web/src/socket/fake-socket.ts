@@ -1,13 +1,20 @@
 import {
   DEFAULT_SETTINGS,
+  DJ_SCORE_SHARE,
   MIN_PLAYERS,
+  PICKING_MS,
+  REACTION_EMOJIS,
   REVEAL_MS,
+  SCORE_ARTIST_BONUS,
   START_LEAD_MS,
+  rankPlayers,
+  votesNeeded,
   type Ack,
   type ChatMessage,
   type ClientToServerEvents,
   type ErrorCode,
   type Mask,
+  type PackCount,
   type PublicPlayer,
   type PublicState,
   type RevealedSong,
@@ -21,7 +28,7 @@ import type { ConnectionStatus, GameSocket } from './game-socket';
 type AnyHandler = (...args: unknown[]) => void;
 type Pt = { id: string; name: string; avatar: number };
 
-const FAKE_CODE = 'TUNE42';
+const FAKE_CODES = ['TUNE42', 'TUNE43'] as const;
 const FAKE_LATENCY_MS = 40;
 const ME = 'me';
 const FAKE_POINTS = 430;
@@ -30,6 +37,24 @@ const BOT_WRONG_AT_MS = 4_000;
 const BOT_CORRECT_AT_MS = 8_000;
 const SCENE_ELAPSED_MS = 8_000;
 const CLOSE_DISTANCE = 2;
+const BOT_VOTE_MS = 900;
+const KICK_VOTES_MIN = 2;
+const BOT_PICK_MS = 3_000;
+const BOT_REACTION_MS = 700;
+const SCENE_SONG = 1; // index in SONGS
+const LONG_SONG = 3;
+const LONG_TITLE_SONG = 4;
+const LONG_HINDI_SONG = 5;
+const PACKS: PackCount[] = [
+  { id: 'hindi', count: 46 },
+  { id: 'english', count: 58 },
+  { id: 'tamil', count: 21 },
+  { id: '1990s', count: 17 },
+  { id: '2010s', count: 63 },
+  { id: 'film-songs', count: 34 },
+  { id: 'party', count: 4 },
+];
+const ALL_SONGS_COUNT = 132;
 
 const BOTS: Pt[] = [
   { id: 'asha', name: 'Asha', avatar: 6 },
@@ -70,7 +95,39 @@ const SONGS: FakeSong[] = [
     language: 'English',
     decade: '1990s',
   },
+  {
+    id: 's4',
+    title: 'Supercalifragilisticexpialidocious',
+    artists: ['Test Orchestra'],
+    year: 1964,
+    artworkUrl: null,
+    youtubeId: null,
+    language: 'English',
+    decade: '1960s',
+  },
+  {
+    id: 'fake-5',
+    title: 'The Night We Danced Around the Old Radio Until the Batteries Ran Out Again',
+    artists: ['The Test Tones', 'Sine Wave Society'],
+    year: 1998,
+    artworkUrl: null,
+    youtubeId: null,
+    language: 'English',
+    decade: '1990s',
+  },
+  {
+    id: 'fake-6',
+    title: 'बारिश की रात में हम दोनों फिर मिले थे पुराने स्टेशन के पास',
+    artists: ['Test Orchestra'],
+    year: 2004,
+    artworkUrl: null,
+    youtubeId: null,
+    language: 'Hindi',
+    decade: '2000s',
+  },
 ];
+/** Songs in a scripted game. The long titles are only for their own scenes. */
+const GAME_SONGS = SONGS.slice(0, LONG_SONG);
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const PUNCT = /^[\p{P}\p{S}]+$/u;
@@ -114,7 +171,7 @@ export class FakeSocket implements GameSocket {
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private idCounter = 0;
 
-  private code = FAKE_CODE;
+  private code: string = FAKE_CODES[0];
   private settings: Settings = { ...DEFAULT_SETTINGS };
   private players: PublicPlayer[] = [];
   private hostId = ME;
@@ -126,7 +183,14 @@ export class FakeSocket implements GameSocket {
   private endAt: number | null = null;
   private shown = 0;
   private meCorrect: { points: number; title: string } | null = null;
+  private meArtist: { points: number; name: string } | null = null;
+  private votedSkip = false;
+  private votedKick: string[] = [];
+  private skipVotes = 0;
+  private djId: string | null = null;
+  private picking: PublicState['picking'] = null;
   private clipFailed = false;
+  private knowsAnswer = false;
   private notice: ErrorCode | null = null;
   private reveal: PublicState['reveal'] = null;
   private results: PublicState['results'] = null;
@@ -138,19 +202,38 @@ export class FakeSocket implements GameSocket {
       { id: 'lobby-host', label: 'Lobby (host)' },
       { id: 'lobby-guest', label: 'Lobby (guest)' },
       { id: 'lobby-alone', label: 'Lobby (1 player)' },
+      { id: 'lobby-dj', label: 'Lobby (DJ mode)' },
+      { id: 'lobby-old-pack', label: 'Lobby (old pack, few songs)' },
+      { id: 'picking-dj', label: 'Picking (you are the DJ)' },
+      { id: 'picking', label: 'Picking (someone else)' },
       { id: 'round', label: 'Round playing' },
       { id: 'loading', label: 'Loading clip' },
       { id: 'blocked', label: 'Sound blocked' },
       { id: 'clip-failed', label: 'Clip failed' },
       { id: 'dj', label: 'You are the DJ' },
       { id: 'got-it', label: 'You got it' },
+      { id: 'artist-open', label: 'Artist bonus: nothing done' },
+      { id: 'artist', label: 'Artist bonus: title done' },
+      { id: 'artist-done', label: 'Artist bonus: both done' },
+      { id: 'votes', label: 'Votes in progress' },
+      { id: 'reactions', label: 'Reactions' },
+      { id: 'long-word', label: 'Very long word' },
+      { id: 'long-title', label: 'Long title' },
+      { id: 'long-hindi', label: 'Long Hindi title' },
+      { id: 'long-own', label: 'Long title, you got it' },
+      { id: 'streaks', label: 'Streaks, ties, long name' },
+      { id: 'knows', label: 'You already know this one' },
+      { id: 'game-picked', label: 'DJ: the game picked' },
       { id: 'close', label: 'Close guess' },
       { id: 'away', label: 'Player disconnected' },
       { id: 'mid-join', label: 'Joined mid-round' },
       { id: 'lost', label: 'Lost connection' },
+      { id: 'replaced', label: 'Open in another tab' },
       { id: 'reveal', label: 'Reveal' },
+      { id: 'reveal-last', label: 'Reveal (last song, tie)' },
       { id: 'results', label: 'Results (host)' },
       { id: 'results-guest', label: 'Results (guest)' },
+      { id: 'results-tie', label: 'Results (tie)' },
       { id: 'too-few', label: 'Too few songs' },
       { id: 'clips-failed', label: 'Clips failed notice' },
       { id: 'kicked', label: 'Kicked' },
@@ -214,6 +297,7 @@ export class FakeSocket implements GameSocket {
       }
       case 'room:leave':
         this.clearTimers();
+        this.changeRoom();
         break;
       case 'room:settings': {
         this.settings = { ...this.settings, ...(a[0] as Partial<Settings>) };
@@ -226,6 +310,40 @@ export class FakeSocket implements GameSocket {
         this.players = this.players.filter((p) => p.id !== playerId);
         ok(a[1]);
         this.later(() => this.pushState(), FAKE_LATENCY_MS);
+        break;
+      }
+      case 'room:voteKick': {
+        const { playerId } = a[0] as { playerId: string };
+        const target = this.players.find((p) => p.id === playerId);
+        if (!target || playerId === ME) return fail(a[1], 'NOT_ALLOWED');
+        this.votedKick = [...this.votedKick, playerId];
+        target.kickVotes += 1;
+        ok(a[1]);
+        this.later(() => this.pushState(), FAKE_LATENCY_MS);
+        break;
+      }
+      case 'round:voteSkip':
+        if (this.phase !== 'playing' || this.votedSkip) return fail(a[1], 'NOT_ALLOWED');
+        this.votedSkip = true;
+        this.skipVotes += 1;
+        ok(a[1]);
+        this.later(() => this.pushState(), FAKE_LATENCY_MS);
+        this.botsVoteSkip(this.roundId);
+        break;
+      case 'report:send':
+        ok(a[1]);
+        break;
+      case 'reaction:send': {
+        const { emoji } = a[0] as { emoji: string };
+        this.later(() => this.trigger('reaction:show', { playerId: ME, emoji }), FAKE_LATENCY_MS);
+        this.later(() => this.trigger('reaction:show', { playerId: 'ravi', emoji }), BOT_REACTION_MS);
+        break;
+      }
+      case 'dj:pick': {
+        if (this.phase !== 'picking' || this.djId !== ME) return fail(a[1], 'WRONG_PHASE');
+        const { choice } = a[0] as { choice: number };
+        ok(a[1]);
+        this.later(() => this.startRound(GAME_SONGS[choice] as FakeSong), FAKE_LATENCY_MS);
         break;
       }
       case 'game:start': {
@@ -282,6 +400,7 @@ export class FakeSocket implements GameSocket {
       isHost: false,
       isDj: false,
       correct: false,
+      kickVotes: 0,
       ...extra,
     };
   }
@@ -298,11 +417,35 @@ export class FakeSocket implements GameSocket {
       this.players.push(this.player(BOTS[1] as Pt));
     }
     this.roundNo = 0;
-    this.meCorrect = null;
-    this.clipFailed = false;
+    this.djId = null;
+    this.votedKick = [];
+    this.resetSong();
     this.notice = null;
     this.reveal = null;
     this.results = null;
+  }
+
+  /** Everything that belongs to one song. */
+  private resetSong(): void {
+    this.picking = null;
+    this.startAt = null;
+    this.endAt = null;
+    this.shown = 0;
+    this.meCorrect = null;
+    this.meArtist = null;
+    this.clipFailed = false;
+    this.knowsAnswer = false;
+    this.votedSkip = false;
+    this.skipVotes = 0;
+    this.reveal = null;
+    this.correctCount = 0;
+    this.roundPoints = new Map();
+    this.players = this.players.map((p) => ({ ...p, correct: false }));
+  }
+
+  /** After leaving, the next room is another one, as with the real server. */
+  private changeRoom(): void {
+    this.code = this.code === FAKE_CODES[0] ? FAKE_CODES[1] : FAKE_CODES[0];
   }
 
   private joinBotsLater(): void {
@@ -315,20 +458,32 @@ export class FakeSocket implements GameSocket {
     });
   }
 
+  private total(): number {
+    if (this.settings.mode === 'dj') return this.settings.turnsPerPlayer * this.players.length;
+    return this.settings.songCount;
+  }
+  private catalog(): PublicState['lobby'] {
+    if (this.phase !== 'lobby') return null;
+    const chosen = PACKS.filter((p) => this.settings.packs.includes(p.id));
+    const available = this.settings.packs.length === 0 ? ALL_SONGS_COUNT : chosen.reduce((n, p) => n + p.count, 0);
+    return { packs: PACKS, available, needed: this.total() };
+  }
+
   private state(): PublicState {
     const round: PublicState['round'] =
-      this.phase === 'lobby' || this.phase === 'finished'
+      this.phase === 'lobby' || this.phase === 'picking' || this.phase === 'finished'
         ? null
         : {
             roundId: this.roundId,
             index: this.roundNo,
-            total: this.settings.songCount,
+            total: this.total(),
             startAt: this.startAt,
             endAt: this.endAt,
             mask: this.phase === 'reveal' ? null : fakeMask(this.song.title, this.shown),
             language: this.startAt ? this.song.language : null,
             decade: this.startAt ? this.song.decade : null,
-            djId: null,
+            djId: this.djId,
+            skipVotes: this.skipVotes,
             ...(this.phase === 'preparing' || this.phase === 'playing' ? { clipUrl: '/fake-clip.mp3' } : {}),
           };
     return {
@@ -336,11 +491,23 @@ export class FakeSocket implements GameSocket {
       hostId: this.hostId,
       settings: this.settings,
       phase: this.phase,
-      players: this.players.map((p) => ({ ...p })),
+      players: this.players.map((p) => ({ ...p, isDj: p.id === this.djId })),
       round,
+      picking: this.phase === 'picking' ? this.picking : null,
+      lobby: this.catalog(),
+      votesNeeded: votesNeeded(this.players.filter((p) => p.connected).length),
+      kickVotesNeeded: Math.max(KICK_VOTES_MIN, votesNeeded(this.players.filter((p) => p.connected).length)),
       reveal: this.reveal,
       results: this.results,
-      you: { playerId: ME, correct: this.meCorrect, clipFailed: this.clipFailed },
+      you: {
+        playerId: ME,
+        correct: this.meCorrect,
+        artist: this.meArtist,
+        clipFailed: this.clipFailed,
+        knowsAnswer: this.knowsAnswer,
+        votedSkip: this.votedSkip,
+        votedKick: this.votedKick,
+      },
       notice: this.notice,
       serverTime: Date.now(),
     };
@@ -359,19 +526,51 @@ export class FakeSocket implements GameSocket {
 
   private nextRound(): void {
     this.roundNo += 1;
-    if (this.roundNo > Math.min(this.settings.songCount, SONGS.length)) return this.finish();
-    this.song = SONGS[(this.roundNo - 1) % SONGS.length] as FakeSong;
+    if (this.settings.mode === 'dj') {
+      if (this.roundNo > this.total()) return this.finish();
+      return this.startPicking((this.players[(this.roundNo - 1) % this.players.length] as PublicPlayer).id);
+    }
+    this.djId = null;
+    if (this.roundNo > Math.min(this.settings.songCount, GAME_SONGS.length)) return this.finish();
+    this.startRound(GAME_SONGS[(this.roundNo - 1) % GAME_SONGS.length] as FakeSong);
+  }
+
+  private startPicking(djId: string): void {
+    this.clearTimers();
+    this.audio.stop();
+    this.resetSong();
+    this.djId = djId;
+    this.phase = 'picking';
+    const endAt = Date.now() + PICKING_MS;
+    this.picking = { djId, endAt, index: this.roundNo, total: this.total() };
+    this.pushState();
+    if (djId === ME) {
+      const choices = GAME_SONGS.map((s) => ({ title: s.title, artist: s.artists.join(', ') }));
+      this.later(() => this.trigger('dj:choices', { choices, endAt }), FAKE_LATENCY_MS);
+    }
+    const pick = GAME_SONGS[this.roundNo % GAME_SONGS.length] as FakeSong;
+    this.later(() => this.startRound(pick), djId === ME ? PICKING_MS : BOT_PICK_MS);
+  }
+
+  /** The other players agree with the vote: the song is replaced. In DJ mode the same DJ picks again. */
+  private botsVoteSkip(roundId: string): void {
+    this.later(() => {
+      if (this.roundId !== roundId || this.phase !== 'playing') return;
+      this.skipVotes += 1;
+      this.pushState();
+      if (this.skipVotes < votesNeeded(this.players.filter((p) => p.connected).length)) return this.botsVoteSkip(roundId);
+      if (this.djId) return this.startPicking(this.djId);
+      const next = GAME_SONGS[(GAME_SONGS.indexOf(this.song) + 1) % GAME_SONGS.length] as FakeSong;
+      this.startRound(next);
+    }, BOT_VOTE_MS);
+  }
+
+  private startRound(song: FakeSong): void {
+    this.clearTimers();
+    this.resetSong();
+    this.song = song;
     this.roundId = this.nextId('round');
     this.phase = 'preparing';
-    this.startAt = null;
-    this.endAt = null;
-    this.shown = 0;
-    this.meCorrect = null;
-    this.clipFailed = false;
-    this.reveal = null;
-    this.correctCount = 0;
-    this.roundPoints = new Map();
-    this.players = this.players.map((p) => ({ ...p, correct: false }));
     this.pushState();
     const roundId = this.roundId;
     this.later(() => this.trigger('round:prepare', { roundId, clipUrl: '/fake-clip.mp3' }), FAKE_LATENCY_MS);
@@ -402,7 +601,12 @@ export class FakeSocket implements GameSocket {
       const m: ChatMessage = { id: this.nextId('m'), playerId: 'ravi', text: 'is it the one from that film?', scope: 'all' };
       this.trigger('chat:message', m);
     });
-    at(BOT_CORRECT_AT_MS, () => this.botCorrect('meera', BOT_POINTS));
+    const solver = this.djId === 'meera' ? 'ravi' : 'meera';
+    at(BOT_CORRECT_AT_MS, () => {
+      this.botCorrect(solver, BOT_POINTS);
+      if (!this.meCorrect && this.djId !== ME) return;
+      this.trigger('chat:message', { id: this.nextId('m'), playerId: solver, text: 'love this one', scope: 'solved' });
+    });
     if (this.settings.hints) {
       [1, 2].forEach((stage) =>
         at(total * (stage === 1 ? 0.5 : 0.75), () => {
@@ -418,6 +622,7 @@ export class FakeSocket implements GameSocket {
     const bot = this.players.find((p) => p.id === id);
     if (!bot || bot.correct) return;
     bot.correct = true;
+    bot.streak += 1;
     bot.score += points;
     this.roundPoints.set(id, points);
     this.correctCount += 1;
@@ -428,8 +633,23 @@ export class FakeSocket implements GameSocket {
   private guess(text: string, ack: unknown): void {
     const done = (r: Ack<Record<string, never>>) => this.later(() => (ack as (r: Ack<Record<string, never>>) => void)(r), FAKE_LATENCY_MS);
     if (this.phase !== 'playing') return done({ ok: false, code: 'WRONG_PHASE' });
+    if (this.djId === ME) return done({ ok: false, code: 'NOT_ALLOWED' });
     done({ ok: true, data: {} });
     const msg = (scope: ChatMessage['scope']): ChatMessage => ({ id: this.nextId('m'), playerId: ME, text, scope });
+    if (this.settings.guessMode === 'titleArtist' && !this.meArtist) {
+      const name = this.song.artists.find((x) => clean(x) === clean(text));
+      if (name) {
+        this.later(() => {
+          this.meArtist = { points: SCORE_ARTIST_BONUS, name };
+          const me = this.players.find((p) => p.id === ME);
+          if (me) me.score += SCORE_ARTIST_BONUS;
+          this.roundPoints.set(ME, (this.roundPoints.get(ME) ?? 0) + SCORE_ARTIST_BONUS);
+          this.trigger('guess:result', { result: 'artist', points: SCORE_ARTIST_BONUS, name });
+          this.pushState();
+        }, FAKE_LATENCY_MS);
+        return;
+      }
+    }
     if (this.meCorrect) {
       this.later(() => this.trigger('chat:message', msg('solved')), FAKE_LATENCY_MS);
       return;
@@ -442,9 +662,10 @@ export class FakeSocket implements GameSocket {
         if (me) {
           me.correct = true;
           me.score += FAKE_POINTS;
+          me.streak += 1;
         }
         this.meCorrect = { points: FAKE_POINTS, title: this.song.title };
-        this.roundPoints.set(ME, FAKE_POINTS);
+        this.roundPoints.set(ME, (this.roundPoints.get(ME) ?? 0) + FAKE_POINTS);
         this.correctCount += 1;
         this.trigger('guess:result', { result: 'correct', points: FAKE_POINTS, title: this.song.title });
         this.trigger('round:playerCorrect', { playerId: ME, place: this.correctCount });
@@ -462,6 +683,14 @@ export class FakeSocket implements GameSocket {
     if (this.phase !== 'playing') return;
     this.audio.stop();
     this.phase = 'reveal';
+    const dj = this.players.find((p) => p.id === this.djId);
+    if (dj) {
+      const others = this.players.filter((p) => p !== dj);
+      const sum = others.reduce((n, p) => n + (this.roundPoints.get(p.id) ?? 0), 0);
+      const share = Math.round((sum / Math.max(1, others.length)) * DJ_SCORE_SHARE);
+      this.roundPoints.set(dj.id, share);
+      dj.score += share;
+    }
     const nextAt = Date.now() + REVEAL_MS;
     const scores = this.players.map((p) => ({ playerId: p.id, points: this.roundPoints.get(p.id) ?? 0, total: p.score }));
     const { language: _l, decade: _d, ...song } = this.song;
@@ -472,16 +701,14 @@ export class FakeSocket implements GameSocket {
 
   private finish(): void {
     this.phase = 'finished';
-    const ranked = [...this.players]
-      .sort((a, b) => b.score - a.score)
-      .map((p, i, all) => ({
-        playerId: p.id,
-        name: p.name,
-        avatar: p.avatar,
-        score: p.score,
-        rank: i > 0 && all[i - 1]?.score === p.score ? i : i + 1,
-      }));
-    const songs = SONGS.slice(0, Math.min(this.settings.songCount, SONGS.length)).map(({ language: _l, decade: _d, ...s }) => s);
+    const ranked = rankPlayers(this.players).map((p) => ({
+      playerId: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      score: p.score,
+      rank: p.rank,
+    }));
+    const songs = GAME_SONGS.slice(0, this.total()).map(({ language: _l, decade: _d, ...s }) => s);
     this.results = { ranking: ranked, songs };
     this.trigger('game:end', this.results);
   }
@@ -498,6 +725,17 @@ export class FakeSocket implements GameSocket {
     this.players.forEach((p, i) => (p.score = 900 - i * 180));
   }
 
+  private tieScene(): void {
+    const scores = [900, 720, 720, 360];
+    const streaks = [3, 2, 10, 0];
+    this.players = this.players.map((p, i) => ({
+      ...p,
+      name: p.id === 'asha' ? 'Wilhelmina Worth' : p.name,
+      score: scores[i] ?? 0,
+      streak: streaks[i] ?? 0,
+    }));
+  }
+
   private chatSeed(): void {
     const lines: [string, string, ChatMessage['scope']][] = [
       ['ravi', 'hello!', 'all'],
@@ -508,9 +746,9 @@ export class FakeSocket implements GameSocket {
     );
   }
 
-  private playingScene(opts: { late?: boolean; hang?: boolean } = {}): void {
+  private playingScene(opts: { hang?: boolean; song?: number } = {}): void {
     this.roundNo = 3;
-    this.song = SONGS[1] as FakeSong;
+    this.song = SONGS[opts.song ?? SCENE_SONG] as FakeSong;
     this.roundId = this.nextId('round');
     this.phase = 'playing';
     this.shown = 1;
@@ -532,13 +770,15 @@ export class FakeSocket implements GameSocket {
     }
     switch (id) {
       case 'lobby-host':
+        break;
       case 'lobby-guest':
+        this.players.forEach((p) => (p.kickVotes = p.id === 'ravi' ? 1 : 0));
         break;
       case 'lobby-alone':
         this.players = this.players.slice(0, 1);
         break;
       case 'too-few':
-        this.players = this.players.slice(0, 1);
+        this.settings.packs = ['party'];
         this.notice = 'TOO_FEW_SONGS';
         break;
       case 'clips-failed':
@@ -559,12 +799,67 @@ export class FakeSocket implements GameSocket {
       case 'clip-failed':
         this.audio.preloadMode = 'fail';
         return this.playingScene();
-      case 'dj': {
-        const me = this.players.find((p) => p.id === ME);
-        if (me) me.isDj = true;
+      case 'lobby-dj':
+        this.settings = { ...this.settings, mode: 'dj', guessMode: 'titleArtist', packs: ['hindi', '2010s'] };
+        break;
+      case 'lobby-old-pack':
+        this.settings.packs = ['party', 'monsoon-hits'];
+        break;
+      case 'picking':
+      case 'picking-dj':
+        this.settings.mode = 'dj';
+        this.roundNo = 2;
+        return this.startPicking(id === 'picking' ? 'asha' : ME);
+      case 'artist-open':
+        this.settings.guessMode = 'titleArtist';
+        return this.playingScene();
+      case 'artist':
+      case 'artist-done':
+        this.settings.guessMode = 'titleArtist';
+        this.meCorrect = { points: FAKE_POINTS, title: SONGS[SCENE_SONG]?.title ?? '' };
+        if (id === 'artist-done') {
+          this.meArtist = { points: SCORE_ARTIST_BONUS, name: SONGS[SCENE_SONG]?.artists[0] ?? '' };
+        }
+        this.players.forEach((p) => (p.correct = p.id === ME));
+        return this.playingScene();
+      case 'votes':
+        this.skipVotes = 2;
+        this.votedSkip = true;
+        this.votedKick = ['ravi'];
+        this.players.forEach((p) => (p.kickVotes = p.id === 'ravi' ? 2 : 0));
+        return this.playingScene();
+      case 'reactions': {
         this.playingScene();
+        this.players.slice(0, 3).forEach((p, i) => {
+          const emoji = REACTION_EMOJIS[i] as string;
+          this.later(() => this.trigger('reaction:show', { playerId: p.id, emoji }), FAKE_LATENCY_MS * 3);
+        });
         return;
       }
+      case 'streaks':
+        this.tieScene();
+        return this.playingScene();
+      case 'knows':
+        this.clipFailed = true;
+        this.knowsAnswer = true;
+        return this.playingScene();
+      case 'game-picked':
+        this.settings.mode = 'dj';
+        this.roundNo = 2;
+        this.startPicking(ME);
+        this.later(() => this.startRound(SONGS[SCENE_SONG] as FakeSong), FAKE_LATENCY_MS * 3);
+        return;
+      case 'long-word':
+        return this.playingScene({ song: LONG_SONG });
+      case 'long-title':
+        return this.playingScene({ song: LONG_TITLE_SONG });
+      case 'long-hindi':
+        return this.playingScene({ song: LONG_HINDI_SONG });
+      case 'long-own':
+        this.settings.guessMode = 'titleArtist';
+        this.meCorrect = { points: FAKE_POINTS, title: SONGS[LONG_TITLE_SONG]?.title ?? '' };
+        this.meArtist = { points: SCORE_ARTIST_BONUS, name: SONGS[LONG_TITLE_SONG]?.artists[1] ?? '' };
+        return this.playingScene({ song: LONG_TITLE_SONG });
       case 'got-it':
         this.meCorrect = { points: FAKE_POINTS, title: SONGS[1]?.title ?? '' };
         this.players.forEach((p) => (p.correct = p.id === ME || p.id === 'meera'));
@@ -588,14 +883,21 @@ export class FakeSocket implements GameSocket {
         return this.playingScene();
       }
       case 'lost':
+      case 'replaced':
         this.playingScene();
         this.later(() => {
           this.connected = false;
-          this.connListeners.forEach((l) => l('reconnecting'));
+          this.connListeners.forEach((l) => l(id === 'replaced' ? 'replaced' : 'reconnecting'));
         }, FAKE_LATENCY_MS * 4);
         return;
-      case 'reveal': {
+      case 'reveal':
+      case 'reveal-last': {
+        if (id === 'reveal-last') this.tieScene();
         this.playingScene();
+        if (id === 'reveal-last') {
+          this.roundNo = this.settings.songCount;
+          this.pushState();
+        }
         this.later(() => {
           this.roundPoints = new Map([
             [ME, FAKE_POINTS],
@@ -608,11 +910,14 @@ export class FakeSocket implements GameSocket {
       }
       case 'results':
       case 'results-guest':
+      case 'results-tie':
+        if (id === 'results-tie') this.tieScene();
         this.settings.songCount = SONGS.length;
         this.finish();
         break;
       case 'kicked':
-        return this.trigger('room:kicked');
+        this.trigger('room:kicked');
+        return this.changeRoom();
       default:
         break;
     }

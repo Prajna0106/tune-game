@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { makePlayer, makeRoom, renderGame } from '../test-utils';
 import { Results } from './Results';
@@ -27,6 +27,22 @@ const finished = (hostId = 'me') =>
   });
 
 describe('Results', () => {
+  it('names the winner, and says "You" to the winner', () => {
+    const mine = renderGame(<Results />, finished());
+    expect(screen.getByText('You win!')).toBeInTheDocument();
+    mine.unmount();
+    const room = finished();
+    const [first, second] = room.results?.ranking ?? [];
+    if (!first || !second || !room.results) throw new Error('two players expected');
+    const others = { ...room.results, ranking: [{ ...second, rank: 1 }, { ...first, rank: 2 }] };
+    const theirs = renderGame(<Results />, { ...room, results: others });
+    expect(screen.getByText('Ravi wins!')).toBeInTheDocument();
+    theirs.unmount();
+    const tied = { ...room.results, ranking: [first, { ...second, rank: 1 }] };
+    renderGame(<Results />, { ...room, results: tied });
+    expect(screen.getByText('It is a tie at the top!')).toBeInTheDocument();
+  });
+
   it('loads no YouTube player until a button is clicked', () => {
     const { container } = renderGame(<Results />, finished());
     expect(container.querySelector('iframe')).toBeNull();
@@ -47,6 +63,22 @@ describe('Results', () => {
     expect(frames[0]?.getAttribute('src')).toContain('bbbbbbbbbbb');
   });
 
+  it('puts everyone ranked 1 to 3 on the podium, ties included', () => {
+    const ranks: [string, number][] = [['me', 1], ['ravi', 2], ['asha', 2], ['zoya', 2], ['omar', 5]];
+    const room = finished();
+    renderGame(<Results />, {
+      ...room,
+      players: ranks.map(([id]) => makePlayer(id)),
+      results: {
+        songs: [],
+        ranking: ranks.map(([id, rank]) => ({ playerId: id, name: makePlayer(id).name, avatar: 0, score: 900 - rank, rank })),
+      },
+    });
+    const podium = screen.getByRole('list', { name: 'Top three' });
+    expect(within(podium).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(podium).queryByText('Omar')).toBeNull();
+  });
+
   it('host gets Play again, others do not', async () => {
     const host = renderGame(<Results />, finished());
     await userEvent.click(screen.getByRole('button', { name: 'Play again' }));
@@ -54,5 +86,25 @@ describe('Results', () => {
     host.unmount();
     renderGame(<Results />, finished('ravi'));
     expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+  });
+
+  it('has share, reactions and a player menu for everyone but yourself', async () => {
+    const { socket } = renderGame(<Results />, finished());
+    expect(screen.getByRole('button', { name: 'Share scores' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'React: Music' }));
+    expect(socket.sent.find((s) => s.event === 'reaction:send')?.args[0]).toEqual({ emoji: '🎶' });
+    expect(screen.getByRole('button', { name: 'Options for Ravi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Options for Me' })).toBeNull();
+  });
+
+  it('reports a song, and closes the YouTube player so the dialog never covers it', async () => {
+    const { container, socket } = renderGame(<Results />, finished());
+    await userEvent.click(screen.getByRole('button', { name: 'Watch on YouTube Song a' }));
+    expect(container.querySelector('iframe')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Report song Song b' }));
+    expect(container.querySelector('iframe')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: 'The clip is broken or wrong' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    expect(socket.sent.find((s) => s.event === 'report:send')?.args[0]).toEqual({ kind: 'song', songId: 'b', reason: 'clip' });
   });
 });

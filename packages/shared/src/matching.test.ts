@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkGuess, cleanText, compareGuess, editLimit, levenshtein } from './matching';
+import { checkGuess, cleanText, compareGuess, editLimit, levenshtein, matchArtist, mentionsArtist } from './matching';
 
 describe('checkGuess table', () => {
   it.each([
@@ -70,5 +70,26 @@ describe('aliases and edge cases', () => {
   });
   it('Hindi vowel sign difference is a real difference', () => {
     expect(compareGuess('तम', 'तुम')).toBe('wrong'); // 2-3 chars: no typos allowed
+  });
+});
+
+describe('matchArtist', () => {
+  it('mentionsArtist finds a whole name, or one longer word of it, inside a message', () => {
+    const artists = ['Arijit Singh', 'U2', 'मोहित चौहान'];
+    for (const text of ['it is Arijit!', "singh's best", 'surely u2, no?', 'ये मोहित है', '(arijit)']) {
+      expect(mentionsArtist(text, artists), text).toBe(true);
+    }
+    for (const text of ['arijitesque', 'no idea', 'you too', '']) expect(mentionsArtist(text, artists), text).toBe(false);
+    expect(mentionsArtist('all of the sia songs', ['Sia'])).toBe(true);
+    expect(mentionsArtist('the one', ['Abc Def'])).toBe(false); // short words alone give nothing away
+    expect(mentionsArtist('anything', ['???'])).toBe(false);
+  });
+
+  it('finds any listed artist with the title typo rules', () => {
+    const artists = ['Arijit Singh', 'Mithoon'];
+    expect(matchArtist('arijit sing', artists)).toBe('Arijit Singh');
+    expect(matchArtist('MITHOON!', artists)).toBe('Mithoon');
+    expect(matchArtist('someone else', artists)).toBeNull();
+    expect(matchArtist('', artists)).toBeNull();
   });
 });

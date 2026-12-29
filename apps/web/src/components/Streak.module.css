@@ -1,0 +1,14 @@
+.streak {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  color: var(--streak, var(--sun));
+  font-weight: 800;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.streak svg {
+  margin-bottom: 2px;
+}

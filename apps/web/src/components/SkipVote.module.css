@@ -1,0 +1,41 @@
+.skip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: 999px;
+  background: var(--deck-raised);
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.skip:hover:not(:disabled) {
+  background: var(--deck-high);
+}
+.skip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.voted {
+  background: var(--label) !important;
+  color: var(--ink);
+  cursor: default;
+}
+@media (max-width: 899px) {
+  .skip {
+    /* Fills what the reactions leave, or its own line on a very narrow phone. */
+    flex: 1 0 auto;
+    min-height: var(--touch);
+    padding: 0 var(--space-2);
+    font-size: var(--text-small);
+  }
+}
+@media (max-width: 420px) {
+  .skip svg {
+    display: none;
+  }
+}

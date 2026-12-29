@@ -1,0 +1,53 @@
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.page > .link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+.title {
+  font-family: var(--font-logo);
+  font-weight: 400;
+  font-stretch: normal;
+  font-size: clamp(2rem, 7vw, 3rem);
+  line-height: 1.1;
+}
+.lead {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.page h2 {
+  font-size: var(--text-heading);
+  margin-bottom: var(--space-2);
+}
+.page section p,
+.page section ul {
+  margin: 0 0 var(--space-3);
+}
+.page section > :last-child {
+  margin-bottom: 0;
+}
+.page ul {
+  padding-left: var(--space-5);
+}
+.link {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.missing {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--label-low);
+  color: var(--ink);
+  font-weight: 700;
+}

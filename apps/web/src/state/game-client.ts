@@ -2,38 +2,60 @@ import {
   CHAT_MAX_LENGTH,
   ERROR_MESSAGES,
   NameSchema,
+  REJOIN_GRACE_MS,
   RoomCodeSchema,
   type Ack,
+  type EmptyAck,
   type ErrorCode,
+  type ReportPayload,
   type ServerToClientEvents,
   type Settings,
 } from '@tune/shared';
 import type { AudioEngine, PingFn } from '../audio/types';
 import { StalePreloadError } from '../audio';
-import { CLOCK_PING_TIMEOUT_MS } from '../config';
+import { CLOCK_PING_TIMEOUT_MS, REACTION_SHOW_MS, REJOIN_RETRY_MS, REPLY_TIMEOUT_MS } from '../config';
 import type { GameSocket } from '../socket/game-socket';
-import { GameStore, type ClientState } from './store';
+import { linkedRoom, type RoomAddress } from './address';
+import { GameStore, type ClientState, type DialogState } from './store';
 import {
   clearSession,
+  loadClientId,
   loadProfile,
   loadSession,
+  safeStorage,
   saveProfile,
   saveSession,
   type KeyValueStorage,
+  type StoredSession,
 } from './session';
+
+export type DjChoiceIndex = 0 | 1 | 2;
+
+/** null when the server accepted it, otherwise its error code, or NO_REPLY when no answer came in time. */
+export type Outcome = ErrorCode | 'NO_REPLY' | null;
 
 export type GameActions = {
   createRoom(name: string, avatar: number): Promise<void>;
   joinRoom(code: string, name: string, avatar: number): Promise<void>;
   leaveRoom(): void;
-  updateSettings(patch: Partial<Settings>): Promise<void>;
+  updateSettings(patch: Partial<Settings>): Promise<Outcome>;
   kick(playerId: string): Promise<void>;
   startGame(): Promise<void>;
-  sendChat(text: string): Promise<void>;
+  sendChat(text: string): Promise<Outcome>;
+  /** The DJ's choice of song. */
+  pickSong(choice: DjChoiceIndex): Promise<void>;
+  voteSkip(): Promise<void>;
+  voteKick(playerId: string): Promise<Outcome>;
+  sendReaction(emoji: string): void;
+  sendReport(report: ReportPayload): Promise<Outcome>;
+  openDialog(dialog: DialogState): void;
+  closeDialog(): void;
   playAgain(): Promise<void>;
   /** Tap-to-turn-on-sound. Call inside a click handler. */
   unlockSound(): Promise<void>;
   clearError(): void;
+  /** Takes the seat back from the tab that has it now. */
+  playHere(): void;
 };
 
 export type GameClient = {
@@ -48,8 +70,15 @@ export type GameClientOptions = {
   socket: GameSocket;
   audio: AudioEngine;
   storage: KeyValueStorage;
+  /** The room code in the address bar. */
+  address: RoomAddress;
   store?: GameStore;
 };
+
+/** This room will never let the player back in. */
+function isShut(code: ErrorCode): boolean {
+  return code === 'ROOM_NOT_FOUND' || code === 'KICKED';
+}
 
 /** Text for a code, or null when it is not shown to players (it is logged instead). */
 export function errorText(code: ErrorCode | null): string | null {
@@ -62,16 +91,36 @@ export function errorText(code: ErrorCode | null): string | null {
   return text;
 }
 
+/** What to tell the player about a request that did not work. */
+export function outcomeText(outcome: Exclude<Outcome, null>, fallback: string): string {
+  return outcome === 'NO_REPLY' ? fallback : (ERROR_MESSAGES[outcome] ?? fallback);
+}
+
 export function createGameClient(options: GameClientOptions): GameClient {
-  const { socket, audio, storage } = options;
+  const { socket, audio, address } = options;
+  const storage = safeStorage(() => options.storage);
   const store = options.store ?? new GameStore();
   const { dispatch } = store;
   const get = (): ClientState => store.getSnapshot();
 
   const preloads = new Map<string, Promise<boolean>>();
+  /** What was last said about a clip. The server only hears it from someone who has a seat, so it is said again after a rejoin. */
+  let clipReport: { event: 'clip:ready' | 'clip:failed'; roundId: string } | null = null;
   let scheduledKey = '';
   let stopResync: (() => void) | null = null;
-  let rejoining = false;
+  /** This page's own seat. Another tab may have saved a different one in the shared storage. */
+  let seat: StoredSession | null = null;
+  /** Counts requests for a seat, so a late refusal of an old one changes nothing. */
+  let joinRun = 0;
+  /** Requests up to this one ended with leaving the room. A late "ok" to them is void. */
+  let endedRun = 0;
+  /** The room just left. State the server had already sent for it must not bring it back. */
+  let leftCode: string | null = null;
+  let online = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryUntil: number | null = null;
+  const reactionTimers = new Set<ReturnType<typeof setTimeout>>();
+  let reactionCount = 0;
 
   const ping: PingFn = (sentAt) =>
     new Promise<number>((resolve, reject) => {
@@ -84,8 +133,8 @@ export function createGameClient(options: GameClientOptions): GameClient {
     });
 
   function fail(code: ErrorCode): void {
-    errorText(code);
-    dispatch({ type: 'error', code });
+    // Codes without a text are only logged. They must not replace a message the player can still read.
+    if (errorText(code) !== null) dispatch({ type: 'error', code });
   }
 
   function handleAck<T>(ack: Ack<T>, onOk?: (data: T) => void): boolean {
@@ -95,6 +144,91 @@ export function createGameClient(options: GameClientOptions): GameClient {
     }
     fail(ack.code);
     return false;
+  }
+
+  /** Sends an event whose reply carries no data. Shows the error, if any, unless the caller does. Always ends. */
+  function request(
+    send: (ack: (r: Ack<EmptyAck>) => void) => void,
+    show: 'show' | 'quiet' = 'show',
+  ): Promise<Outcome> {
+    return new Promise((resolve) => {
+      let waiting = true;
+      const timer = setTimeout(() => {
+        waiting = false;
+        resolve('NO_REPLY');
+      }, REPLY_TIMEOUT_MS);
+      send((ack) => {
+        if (!waiting) return;
+        clearTimeout(timer);
+        if (show === 'show') handleAck(ack);
+        resolve(ack.ok ? null : ack.code);
+      });
+    });
+  }
+
+  function showReaction(playerId: string, emoji: string): void {
+    reactionCount += 1;
+    const id = `reaction-${reactionCount}`;
+    dispatch({ type: 'reaction', playerId, reaction: { id, emoji } });
+    const timer = setTimeout(() => {
+      reactionTimers.delete(timer);
+      dispatch({ type: 'reactionExpired', playerId, id });
+    }, REACTION_SHOW_MS);
+    reactionTimers.add(timer);
+  }
+
+  const currentSeat = (): StoredSession | null => seat ?? loadSession(storage);
+
+  function forgetSeat(): void {
+    const mine = seat;
+    const saved = loadSession(storage);
+    seat = null;
+    if (!mine || saved?.sessionToken === mine.sessionToken) clearSession(storage);
+  }
+
+  function stopRetry(): void {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+
+  /** Ends the wait for a seat, if there was one. */
+  function endWait(): void {
+    stopRetry();
+    retryUntil = null;
+    if (online) dispatch({ type: 'conn', status: 'connected' });
+  }
+
+  function askForSeat(): number {
+    endWait();
+    leftCode = null;
+    joinRun += 1;
+    return joinRun;
+  }
+
+  function takeSeat(run: number, next: StoredSession): void {
+    if (run <= endedRun) return;
+    seat = next;
+    saveSession(storage, next);
+    address.show(next.code);
+    endWait();
+    if (clipReport) socket.emit(clipReport.event, { roundId: clipReport.roundId });
+  }
+
+  function forgetClips(): void {
+    preloads.clear();
+    clipReport = null;
+    audio.stop();
+    scheduledKey = '';
+  }
+
+  function goHome(type: 'kicked' | 'closed' | 'left'): void {
+    endedRun = joinRun;
+    leftCode = get().room?.code ?? null;
+    endWait();
+    forgetSeat();
+    address.clear();
+    forgetClips();
+    dispatch({ type });
   }
 
   function scheduleIfReady(force: boolean): void {
@@ -127,21 +261,15 @@ export function createGameClient(options: GameClientOptions): GameClient {
         (e: unknown) => (e instanceof StalePreloadError ? 'stale' : false),
       );
     const result = attempt().then((first) => (first === false ? attempt() : first));
-    preloads.set(
-      roundId,
-      result.then((outcome) => {
-        if (outcome === 'stale') return false; // a newer preload took over; it reports for itself
-        const ok = outcome;
-        if (ok) {
-          socket.emit('clip:ready', { roundId });
-          dispatch({ type: 'clip', roundId, status: 'ready' });
-        } else {
-          socket.emit('clip:failed', { roundId });
-          dispatch({ type: 'clip', roundId, status: 'failed' });
-        }
-        return ok;
-      }),
-    );
+    const report = result.then((outcome) => {
+      if (outcome === 'stale') return false; // a newer preload took over; it reports for itself
+      if (preloads.get(roundId) !== report) return false; // the player has left the room since
+      clipReport = { event: outcome ? 'clip:ready' : 'clip:failed', roundId };
+      socket.emit(clipReport.event, { roundId });
+      dispatch({ type: 'clip', roundId, status: outcome ? 'ready' : 'failed' });
+      return outcome;
+    });
+    preloads.set(roundId, report);
     for (const key of preloads.keys()) {
       if (key !== roundId && preloads.size > 2) preloads.delete(key);
     }
@@ -149,24 +277,31 @@ export function createGameClient(options: GameClientOptions): GameClient {
 
   const handlers: { [E in keyof ServerToClientEvents]: ServerToClientEvents[E] } = {
     'room:state': (state) => {
+      if (state.code === leftCode) return;
+      address.show(state.code);
+      // A skipped song is replaced by a new round. Its sound must stop before the new clip has loaded.
+      const replaced = get().room?.round?.roundId !== state.round?.roundId;
       dispatch({ type: 'roomState', state });
-      if (state.phase !== 'playing' && state.phase !== 'preparing') {
+      if (replaced || (state.phase !== 'playing' && state.phase !== 'preparing')) {
         audio.stop();
         scheduledKey = '';
       }
       const round = state.round;
-      if (round?.clipUrl && !state.you.clipFailed && (state.phase === 'preparing' || state.phase === 'playing')) {
+      // Someone who already knows the answer sits out too, but may listen.
+      const loads = !state.you.clipFailed || state.you.knowsAnswer;
+      if (round?.clipUrl && loads && (state.phase === 'preparing' || state.phase === 'playing')) {
         beginPreload(round.roundId, round.clipUrl);
       }
       scheduleIfReady(false);
     },
-    'room:kicked': () => {
-      clearSession(storage);
-      audio.stop();
-      dispatch({ type: 'kicked' });
+    'room:kicked': () => goHome('kicked'),
+    'room:closed': () => goHome('closed'),
+    'dj:choices': (p) => dispatch({ type: 'djChoices', choices: p.choices, endAt: p.endAt }),
+    'round:prepare': (p) => {
+      const current = get().room?.round;
+      if (current?.roundId !== p.roundId) return; // for a round that was already replaced
+      beginPreload(p.roundId, p.clipUrl);
     },
-    'dj:choices': (p) => dispatch({ type: 'djChoices', choices: p.choices }),
-    'round:prepare': (p) => beginPreload(p.roundId, p.clipUrl),
     'round:start': (p) => {
       dispatch({ type: 'start', payload: p });
       scheduleIfReady(false);
@@ -178,10 +313,10 @@ export function createGameClient(options: GameClientOptions): GameClient {
     },
     'guess:result': (r) => {
       dispatch({ type: 'guessResult', result: r });
-      if (r.result === 'correct') audio.playCorrectSfx();
+      if (r.result !== 'close') audio.playCorrectSfx();
     },
     'chat:message': (m) => dispatch({ type: 'chat', message: m }),
-    'reaction:show': () => undefined,
+    'reaction:show': (p) => showReaction(p.playerId, p.emoji),
     'round:end': (p) => {
       audio.stop();
       scheduledKey = '';
@@ -193,30 +328,51 @@ export function createGameClient(options: GameClientOptions): GameClient {
     },
   };
 
+  /** Asks for the saved seat again, after a refresh or a lost connection. */
   function rejoinSaved(): void {
-    const session = loadSession(storage);
+    stopRetry();
+    const session = currentSeat();
+    if (!session) return;
     const profile = loadProfile(storage);
-    if (!session || rejoining) return;
-    rejoining = true;
-    socket.emit(
-      'room:join',
-      {
-        code: session.code,
-        name: profile?.name ?? 'Player',
-        avatar: profile?.avatar ?? 0,
-        sessionToken: session.sessionToken,
-      },
-      (ack) => {
-        rejoining = false;
-        if (!ack.ok) {
-          clearSession(storage);
-          dispatch({ type: 'left' });
-          if (ack.code === 'ROOM_NOT_FOUND' || ack.code === 'KICKED') fail(ack.code);
-          return;
-        }
-        saveSession(storage, { code: session.code, sessionToken: ack.data.sessionToken, playerId: ack.data.playerId });
-      },
-    );
+    leftCode = null;
+    joinRun += 1;
+    const run = joinRun;
+    const request = {
+      code: session.code,
+      name: profile?.name ?? 'Player',
+      avatar: profile?.avatar ?? 0,
+      sessionToken: session.sessionToken,
+      clientId: loadClientId(storage),
+    };
+    socket.emit('room:join', request, (ack) => {
+      if (ack.ok) {
+        takeSeat(run, { code: session.code, sessionToken: ack.data.sessionToken, playerId: ack.data.playerId });
+      } else if (run === joinRun) {
+        if (ack.code === 'RATE_LIMITED' && waitForSeat()) return;
+        loseSeat(session, ack.code);
+      }
+    });
+  }
+
+  /** Tries again after a pause while the server may still hold the seat. False once that time is over. */
+  function waitForSeat(): boolean {
+    const now = Date.now();
+    retryUntil ??= now + REJOIN_GRACE_MS;
+    if (now + REJOIN_RETRY_MS > retryUntil) return false;
+    retryTimer = setTimeout(rejoinSaved, REJOIN_RETRY_MS);
+    dispatch({ type: 'conn', status: 'reconnecting' });
+    return true;
+  }
+
+  /** The seat is gone. Only someone whose address names that room needs to hear why. */
+  function loseSeat(session: StoredSession, code: ErrorCode): void {
+    const linked = address.code() === session.code;
+    endWait();
+    forgetSeat();
+    if (isShut(code)) address.clear();
+    forgetClips();
+    dispatch({ type: 'left' });
+    if (linked) fail(code);
   }
 
   const unsubscribers: (() => void)[] = [];
@@ -239,12 +395,12 @@ export function createGameClient(options: GameClientOptions): GameClient {
       const checked = NameSchema.safeParse(name);
       if (!checked.success) return fail('NAME_INVALID');
       await unlocking;
-      clearSession(storage);
       dispatch({ type: 'error', code: null });
       saveProfile(storage, { name: checked.data, avatar });
+      const run = askForSeat();
       await new Promise<void>((resolve) => {
-        socket.emit('room:create', { name: checked.data, avatar }, (ack) => {
-          handleAck(ack, (d) => saveSession(storage, { code: d.code, sessionToken: d.sessionToken, playerId: d.playerId }));
+        socket.emit('room:create', { name: checked.data, avatar, clientId: loadClientId(storage) }, (ack) => {
+          handleAck(ack, (d) => takeSeat(run, { code: d.code, sessionToken: d.sessionToken, playerId: d.playerId }));
           resolve();
         });
       });
@@ -256,31 +412,34 @@ export function createGameClient(options: GameClientOptions): GameClient {
       const checkedCode = RoomCodeSchema.safeParse(code);
       if (!checkedCode.success) return fail('ROOM_NOT_FOUND');
       await unlocking;
-      clearSession(storage);
       dispatch({ type: 'error', code: null });
       saveProfile(storage, { name: checkedName.data, avatar });
+      const run = askForSeat();
+      // The same room again: ask for the seat that is still saved, not for a second one.
+      const saved = currentSeat();
+      const mine = saved?.code === checkedCode.data ? saved : null;
+      const request = {
+        code: checkedCode.data,
+        name: checkedName.data,
+        avatar,
+        clientId: loadClientId(storage),
+        ...(mine ? { sessionToken: mine.sessionToken } : {}),
+      };
       await new Promise<void>((resolve) => {
-        socket.emit('room:join', { code: checkedCode.data, name: checkedName.data, avatar }, (ack) => {
+        socket.emit('room:join', request, (ack) => {
           handleAck(ack, (d) =>
-            saveSession(storage, { code: checkedCode.data, sessionToken: d.sessionToken, playerId: d.playerId }),
+            takeSeat(run, { code: checkedCode.data, sessionToken: d.sessionToken, playerId: d.playerId }),
           );
+          if (mine && !ack.ok && isShut(ack.code)) forgetSeat();
           resolve();
         });
       });
     },
     leaveRoom() {
       socket.emit('room:leave');
-      clearSession(storage);
-      audio.stop();
-      dispatch({ type: 'left' });
+      goHome('left');
     },
-    updateSettings: (patch) =>
-      new Promise((resolve) => {
-        socket.emit('room:settings', patch, (ack) => {
-          handleAck(ack);
-          resolve();
-        });
-      }),
+    updateSettings: (patch) => request((ack) => socket.emit('room:settings', patch, ack)),
     kick: (playerId) =>
       new Promise((resolve) => {
         socket.emit('room:kick', { playerId }, (ack) => {
@@ -296,15 +455,39 @@ export function createGameClient(options: GameClientOptions): GameClient {
           resolve();
         });
       }),
-    sendChat: (text) =>
-      new Promise((resolve) => {
-        const clean = text.trim();
-        if (!clean || clean.length > CHAT_MAX_LENGTH) return resolve();
-        socket.emit('chat:send', { text: clean }, (ack) => {
-          handleAck(ack);
-          resolve();
-        });
-      }),
+    async sendChat(text) {
+      const clean = text.trim();
+      if (!clean || clean.length > CHAT_MAX_LENGTH) return null;
+      const outcome = await request((ack) => socket.emit('chat:send', { text: clean }, ack));
+      if (outcome === null && get().error) dispatch({ type: 'error', code: null });
+      return outcome;
+    },
+    async pickSong(choice) {
+      const { djChoices, djPick } = get();
+      const chosen = djChoices?.choices[choice];
+      if (!chosen || djPick) return;
+      dispatch({ type: 'djPicked', choice: chosen });
+      const code = await request((ack) => socket.emit('dj:pick', { choice }, ack));
+      // Without an answer nobody knows if it counted. While there is still time, let the DJ press again.
+      if (code === 'NO_REPLY' && get().room?.phase !== 'picking') return;
+      dispatch({ type: 'djPickResult', ok: code === null });
+    },
+    async voteSkip() {
+      const roundId = get().room?.round?.roundId;
+      if (roundId) await request((ack) => socket.emit('round:voteSkip', { roundId }, ack));
+    },
+    voteKick: (playerId) => request((ack) => socket.emit('room:voteKick', { playerId }, ack), 'quiet'),
+    sendReaction(emoji) {
+      // Do not let the socket queue these while offline: they would all arrive at once later.
+      if (get().conn === 'connected') socket.emit('reaction:send', { emoji });
+    },
+    sendReport: (report) => request((ack) => socket.emit('report:send', report, ack), 'quiet'),
+    openDialog(dialog) {
+      dispatch({ type: 'dialog', dialog });
+    },
+    closeDialog() {
+      dispatch({ type: 'dialog', dialog: null });
+    },
     playAgain: () =>
       new Promise((resolve) => {
         socket.emit('game:again', (ack) => {
@@ -319,6 +502,10 @@ export function createGameClient(options: GameClientOptions): GameClient {
     clearError() {
       dispatch({ type: 'error', code: null });
     },
+    playHere() {
+      dispatch({ type: 'conn', status: 'reconnecting' });
+      socket.connect();
+    },
   };
 
   return {
@@ -326,6 +513,9 @@ export function createGameClient(options: GameClientOptions): GameClient {
     audio,
     actions,
     start() {
+      // An invite link wins over a seat saved from another room.
+      const linked = linkedRoom(address);
+      if (linked && loadSession(storage)?.code !== linked) clearSession(storage);
       dispatch({ type: 'audioState', state: audio.getState() });
       unsubscribers.push(
         audio.subscribe((e) => {
@@ -344,19 +534,30 @@ export function createGameClient(options: GameClientOptions): GameClient {
       }
       unsubscribers.push(
         socket.onConnection((status) => {
+          online = status === 'connected';
           dispatch({ type: 'conn', status });
-          if (status === 'connected') onConnected();
-          else connectedHandled = false;
+          if (online) return onConnected();
+          connectedHandled = false;
+          stopRetry();
+          if (status === 'replaced') {
+            // The other tab plays the song now.
+            audio.stop();
+            scheduledKey = '';
+          }
         }),
       );
       socket.connect();
       if (socket.connected) {
+        online = true;
         dispatch({ type: 'conn', status: 'connected' });
         onConnected();
       }
     },
     dispose() {
       stopResync?.();
+      stopRetry();
+      reactionTimers.forEach((t) => clearTimeout(t));
+      reactionTimers.clear();
       unsubscribers.forEach((u) => u());
       unsubscribers.length = 0;
       for (const name of Object.keys(handlers) as (keyof ServerToClientEvents)[]) {

@@ -1,14 +1,14 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { CLIP_URL_TTL_SECONDS_DEFAULT, CLIP_URL_TTL_SECONDS_MAX } from '@tune/shared';
 import type { FastifyInstance } from 'fastify';
-import type { ClipConfig, ClipService } from './types';
+import type { ClipConfig, ClipService, ClipStore } from './types';
 
-export type { ClipConfig, ClipService } from './types';
+export type { ClipConfig, ClipService, ClipStore } from './types';
 
 const MS_PER_SECOND = 1000;
 /** Clip keys are random hex only. Anything else is rejected before touching the disk. */
@@ -50,21 +50,29 @@ function signatureMatches(secret: string, clipKey: string, exp: number, sig: str
   return timingSafeEqual(expected, given);
 }
 
+function s3For(config: ClipConfig): { client: S3Client; bucket: string } {
+  const s3 = config.s3;
+  if (!s3) throw new Error('CLIP_STORAGE=s3 needs S3 settings');
+  const client = new S3Client({
+    endpoint: s3.endpoint || undefined,
+    region: s3.region || 'auto',
+    forcePathStyle: true,
+    credentials: { accessKeyId: s3.accessKeyId, secretAccessKey: s3.secretAccessKey },
+    // Some S3-compatible stores refuse the checksums newer SDK versions add on their own.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+  return { client, bucket: s3.bucket };
+}
+
 export function createClipService(config: ClipConfig): ClipService {
   const ttlMs = ttlSecondsFor(config) * MS_PER_SECOND;
   if (config.storage === 's3') {
-    const s3 = config.s3;
-    if (!s3) throw new Error('CLIP_STORAGE=s3 needs S3 settings');
-    const client = new S3Client({
-      endpoint: s3.endpoint || undefined,
-      region: s3.region || 'auto',
-      forcePathStyle: true,
-      credentials: { accessKeyId: s3.accessKeyId, secretAccessKey: s3.secretAccessKey },
-    });
+    const { client, bucket } = s3For(config);
     return {
       async urlFor(clipKey) {
         if (!isValidClipKey(clipKey)) throw new Error('invalid clip key');
-        return getSignedUrl(client, new GetObjectCommand({ Bucket: s3.bucket, Key: `${clipKey}.mp3` }), {
+        return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: `${clipKey}.mp3` }), {
           expiresIn: ttlSecondsFor(config),
         });
       },
@@ -77,6 +85,41 @@ export function createClipService(config: ClipConfig): ClipService {
       const exp = now + ttlMs;
       const base = config.publicBaseUrl.replace(/\/+$/, '');
       return `${base}/clips/${clipKey}.mp3?exp=${exp}&sig=${sign(secret, clipKey, exp)}`;
+    },
+  };
+}
+
+/** Puts new clips where `createClipService` finds them. */
+export function createClipStore(config: ClipConfig): ClipStore {
+  if (config.storage === 's3') {
+    const { client, bucket } = s3For(config);
+    return {
+      async save(clipKey, file) {
+        if (!isValidClipKey(clipKey)) throw new Error('invalid clip key');
+        await client.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: `${clipKey}.mp3`,
+            Body: await readFile(file),
+            ContentType: 'audio/mpeg',
+          }),
+        );
+      },
+    };
+  }
+  return {
+    async save(clipKey, file) {
+      if (!isValidClipKey(clipKey)) throw new Error('invalid clip key');
+      await mkdir(config.clipDir, { recursive: true });
+      // Copy, then rename, because the file may come from another disk.
+      const temp = path.join(config.clipDir, `${clipKey}.tmp`);
+      try {
+        await copyFile(file, temp);
+        await rename(temp, path.join(config.clipDir, `${clipKey}.mp3`));
+      } catch (err) {
+        await rm(temp, { force: true });
+        throw err;
+      }
     },
   };
 }

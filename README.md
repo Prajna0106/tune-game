@@ -2,7 +2,7 @@
 
 A multiplayer browser game. A song clip plays for everyone in the room, and the fastest to type its name scores the most. Like Skribbl, with music instead of drawings.
 
-**Status:** planning. There is no code yet. Start with milestone 0 in [the roadmap](docs/ROADMAP.md).
+**Status:** milestones 0 to 4 are built and tested on one computer. It still needs licensed songs, checks on real phones and hosting. See [progress](docs/PROGRESS.md).
 
 ## Documents
 
@@ -16,14 +16,19 @@ A multiplayer browser game. A song clip plays for everyone in the room, and the 
 | [docs/MUSIC.md](docs/MUSIC.md) | Song sources, rights, making clips |
 | [docs/TESTING.md](docs/TESTING.md) | Test cases and release check |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Build order and starting prompts |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | What is done and what is left |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Choices made while building |
+| [docs/ADMIN.md](docs/ADMIN.md) | Admin page and its API |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Putting it online |
 
-## Running it (after milestone 0)
+## Running it
 
 You need Node (current LTS), pnpm and ffmpeg.
 
 ```
 cp .env.example .env
 pnpm install
+pnpm catalog:test-sources   # 10 made-up test songs; skip this once you have your own
 pnpm catalog:import
 pnpm dev
 ```

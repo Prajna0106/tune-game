@@ -6,6 +6,7 @@ import type {
   Mask,
   PublicState,
   RankedPlayer,
+  ReportPayload,
   RevealedSong,
   RoundScore,
   Settings,
@@ -19,14 +20,16 @@ export type EmptyAck = Record<string, never>;
 /** Client to server. Acks follow docs/PROTOCOL.md. */
 export interface ClientToServerEvents {
   'clock:ping': (p: { sentAt: number }, ack: (r: Ack<ClockPingAck>) => void) => void;
-  'room:create': (p: { name: string; avatar: number }, ack: (r: Ack<RoomCreateAck>) => void) => void;
+  'room:create': (p: { name: string; avatar: number; clientId?: string }, ack: (r: Ack<RoomCreateAck>) => void) => void;
   'room:join': (
-    p: { code: string; name: string; avatar: number; sessionToken?: string },
+    p: { code: string; name: string; avatar: number; sessionToken?: string; clientId?: string },
     ack: (r: Ack<RoomJoinAck>) => void,
   ) => void;
   'room:leave': () => void;
   'room:settings': (p: Partial<Settings>, ack: (r: Ack<EmptyAck>) => void) => void;
   'room:kick': (p: { playerId: string }, ack: (r: Ack<EmptyAck>) => void) => void;
+  'room:voteKick': (p: { playerId: string }, ack: (r: Ack<EmptyAck>) => void) => void;
+  'report:send': (p: ReportPayload, ack: (r: Ack<EmptyAck>) => void) => void;
   'game:start': (ack: (r: Ack<EmptyAck>) => void) => void;
   'dj:pick': (p: { choice: 0 | 1 | 2 }, ack: (r: Ack<EmptyAck>) => void) => void;
   'clip:ready': (p: { roundId: string }) => void;
@@ -53,6 +56,8 @@ export type GameEndPayload = { ranking: RankedPlayer[]; songs: RevealedSong[] };
 export interface ServerToClientEvents {
   'room:state': (s: PublicState) => void;
   'room:kicked': () => void;
+  /** The room ended: idle lobby, or 10 minutes after the results. */
+  'room:closed': () => void;
   'dj:choices': (p: { choices: DjChoice[]; endAt: number }) => void;
   'round:prepare': (p: { roundId: string; clipUrl: string }) => void;
   'round:start': (p: RoundStartPayload) => void;

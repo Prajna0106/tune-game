@@ -12,6 +12,15 @@ type LooseSocket = {
   emit(event: string, ...args: unknown[]): void;
 };
 
+/**
+ * The server ends a connection on purpose only when another tab takes the seat, and socket.io does not try again
+ * after that. A client that is too slow is cut off without a word, which looks like a lost connection.
+ */
+export function statusAfter(reason: Socket.DisconnectReason): ConnectionStatus {
+  if (reason === 'io client disconnect') return 'disconnected';
+  return reason === 'io server disconnect' ? 'replaced' : 'reconnecting';
+}
+
 export function createRealSocket(url: string = import.meta.env.VITE_SERVER_URL ?? DEFAULT_SERVER_URL): GameSocket {
   const raw: RawSocket = io(url, { autoConnect: false });
   // socket.io's own generics are awkward with a generic wrapper, so go through one narrow cast here.
@@ -20,7 +29,7 @@ export function createRealSocket(url: string = import.meta.env.VITE_SERVER_URL ?
   const notify = (s: ConnectionStatus) => listeners.forEach((l) => l(s));
 
   raw.on('connect', () => notify('connected'));
-  raw.on('disconnect', (reason) => notify(reason === 'io client disconnect' ? 'disconnected' : 'reconnecting'));
+  raw.on('disconnect', (reason) => notify(statusAfter(reason)));
   raw.io.on('reconnect_attempt', () => notify('reconnecting'));
   raw.on('connect_error', () => notify('reconnecting'));
 

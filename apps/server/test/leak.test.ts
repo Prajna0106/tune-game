@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { REJOIN_GRACE_MS } from '@tune/shared';
+import { REJOIN_GRACE_MS, type PublicState } from '@tune/shared';
 import { secretsOf } from './helpers/fakes';
 import { startHarness, settle, type Harness, type TestClient } from './helpers/harness';
-import { findGuess, say, toElapsed } from './helpers/game';
+import { djPick, findGuess, marksOf, say, toElapsed, waitPhase } from './helpers/game';
 
 let h: Harness;
 afterEach(async () => {
@@ -93,6 +93,86 @@ describe('leak test', () => {
     expect(st.reveal).toBeNull();
     expect(st.results).toBeNull();
     expect(st.you.correct).toBeNull();
+  });
+
+  it('a guesser learns nothing in DJ mode, about the song or about the choices', async () => {
+    h = await startHarness();
+    const cs = await h.makeRoom(4, { mode: 'dj', turnsPerPlayer: 1 });
+    const [dj, a, b, c] = cs as [TestClient, TestClient, TestClient, TestClient];
+    const marks = marksOf(cs);
+    await dj.emitAck('game:start');
+    await waitPhase(b, 'picking');
+    // b refreshes while the DJ is picking.
+    b.close();
+    await settle();
+    const b2 = await h.connect();
+    await b2.emitAck('room:join', { code: dj.code, name: 'B', avatar: 1, sessionToken: b.token });
+    await waitPhase(b2, 'picking');
+
+    const now = [dj, a, b2, c];
+    const start = await djPick(now, dj, 1, [marks[0]!, marks[1]!, 0, marks[3]!]);
+    const song = h.songs[1]!;
+    toElapsed(h, start.startAt, 6000);
+    await say(a, song.title);
+    await say(a, `it is ${song.title} by ${song.artists[0]}`); // solved chat: a and the DJ
+    await say(b2, findGuess(song, 'close'));
+    // c refreshes mid-song.
+    c.close();
+    await settle();
+    const c2 = await h.connect();
+    await c2.emitAck('room:join', { code: dj.code, name: 'C', avatar: 1, sessionToken: c.token });
+    await waitPhase(c2, 'playing');
+    toElapsed(h, start.startAt, 23_000);
+    toElapsed(h, start.startAt, 31_000);
+    await b2.waitFor('round:end');
+    await c2.waitFor('round:end');
+
+    const secrets = h.songs.slice(0, 3).flatMap(secretsOf);
+    for (const guesser of [b, b2, c, c2]) {
+      expectNoSecrets(beforeRoundEnd(guesser), secrets);
+      expect(guesser.find('dj:choices')).toBeUndefined();
+    }
+    // The choices the DJ did not take stay secret after the round too.
+    expect(JSON.stringify(b2.log)).not.toContain(h.songs[0]!.title);
+    expect(a.find('dj:choices')).toBeUndefined();
+  });
+
+  it('the artist never reaches a guesser before round:end in titleArtist mode', async () => {
+    h = await startHarness();
+    const cs = await h.makeRoom(4, { guessMode: 'titleArtist' });
+    const [full, titleOnly, artistOnly, none] = cs as [TestClient, TestClient, TestClient, TestClient];
+    const song = h.songs[0]!;
+    const artist = song.artists[0]!;
+    const start = await h.startRound(cs);
+    toElapsed(h, start.startAt, 3000);
+    await say(full, song.title);
+    await say(full, artist);
+    await say(titleOnly, song.title);
+    await say(artistOnly, artist);
+    // Everything here names the artist, from players who already have the bonus.
+    await say(full, `it was ${artist} of course`);
+    await say(artistOnly, artist);
+    await say(artistOnly, `surely ${artist}`);
+    await say(artistOnly, `${artist.split(' ')[0]}, I think`); // one word of the name is enough
+    const solved = await full.waitFor<{ text: string; scope: string }>('chat:message', (m) => m.text.startsWith('surely'));
+    expect(solved.scope).toBe('solved');
+
+    // The one without the artist refreshes.
+    titleOnly.close();
+    await settle();
+    const titleOnly2 = await h.connect();
+    await titleOnly2.emitAck('room:join', { code: full.code, name: 'T', avatar: 1, sessionToken: titleOnly.token });
+    const state = await titleOnly2.waitFor<PublicState>('room:state');
+    expect(state.you.correct?.title).toBe(song.title);
+    expect(state.you.artist).toBeNull();
+    toElapsed(h, start.startAt, 31_000);
+    await none.waitFor('round:end');
+    await titleOnly2.waitFor('round:end');
+
+    expectNoSecrets(beforeRoundEnd(none), [...secretsOf(song), artist.split(' ')[0]!]);
+    expectNoSecrets(beforeRoundEnd(titleOnly), song.artists);
+    expectNoSecrets(beforeRoundEnd(titleOnly2), song.artists);
+    expectNoSecrets(beforeRoundEnd(artistOnly), [song.title, ...song.aliases, song.id]);
   });
 
   it('only dj:choices would carry titles, and it is never sent in auto mode', async () => {
