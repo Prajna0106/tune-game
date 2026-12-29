@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check, Flag, UserMinus, Vote } from 'lucide-react';
 import type { PublicPlayer, PublicState } from '@tune/shared';
 import { outcomeText } from '../state/game-client';
 import { useActions, useGameState } from '../state/GameProvider';
@@ -35,7 +36,7 @@ export function PlayerPanel(props: { player: PublicPlayer; room: PublicState; on
         disabled={!online}
         onClick={vote}
       >
-        {voted ? <span aria-hidden="true">✓ </span> : null}
+        {voted ? <Check size={18} strokeWidth={3.5} /> : <Vote size={20} strokeWidth={2.5} />}
         Vote to remove: {player.kickVotes} of {room.kickVotesNeeded}
       </button>
       <p id="vote-note" className={styles.note}>
@@ -56,10 +57,12 @@ export function PlayerPanel(props: { player: PublicPlayer; room: PublicState; on
             onClose();
           }}
         >
+          <UserMinus size={20} strokeWidth={2.5} />
           Remove now
         </button>
       ) : null}
       <button type="button" className={controls.onLight} onClick={() => actions.openDialog({ kind: 'reportPlayer', playerId: player.id })}>
+        <Flag size={18} strokeWidth={2.5} />
         Report
       </button>
       <button type="button" className={controls.button} onClick={onClose}>

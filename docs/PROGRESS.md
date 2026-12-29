@@ -8,6 +8,7 @@ Everything in version 1 (milestones 0 to 4 in `ROADMAP.md`) is built. Milestone 
 - [x] Version 1, storage: Postgres catalogue and reports, the `/admin` page, clip cutting on upload
 - [x] Version 1, interface: all the above, YouTube on results, share picture, privacy page
 - [x] Dockerfile, CI and `docs/DEPLOY.md`
+- [x] New look: colours, type, icons, characters and every screen. See `DESIGN.md` and `docs/DECISIONS.md` 48 to 50
 - [x] Three independent reviews (rules, security, interface). The confirmed problems are fixed. What was left on purpose is in `docs/DECISIONS.md` 20 and 44 to 47
 
 ## Run it
@@ -15,11 +16,11 @@ Everything in version 1 (milestones 0 to 4 in `ROADMAP.md`) is built. Milestone 
 
 ## Checks (last run, on Windows)
 - `pnpm typecheck` and `pnpm lint`: clean
-- Unit, socket and component tests: 584 passed, none skipped, with Postgres and ffmpeg available (shared 79, server 234, web 271). Without them the tests that need them are skipped; see `docs/TESTING.md`
+- Unit, socket and component tests: 585 tests (shared 79, server 234, web 272). The last run, after the new look, had ffmpeg but no Postgres: 571 passed and the 14 that need Postgres were skipped. Those passed in the run before it, and the server has not changed since. See `docs/TESTING.md`
 - `pnpm test:e2e`: 8 passed
 - The web build and `docker build` succeed
 
-Not run: the CI file on GitHub, clips from real S3 storage, and anything on a real phone or with a screen reader.
+Not run: clips from real S3 storage, and anything on a real phone or with a screen reader.
 
 ## Left for the owner
 1. 100 or more licensed songs, each with a rights entry. The catalogue holds 10 generated test songs

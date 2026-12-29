@@ -9,7 +9,7 @@ export const KEYBOARD_OPEN_RATIO = 0.75;
 export const REORDER_DELAY_MS = 60;
 export const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 export const YOUTUBE_EMBED_BASE = 'https://www.youtube-nocookie.com/embed/';
-export const REORDER_ROW_PX = 48;
+export const REORDER_ROW_PX = 58;
 /** Pause before asking for the seat again after a "slow down". */
 export const REJOIN_RETRY_MS = 5_000;
 /** Streaks earn points from the second song in a row, so they show from there. */

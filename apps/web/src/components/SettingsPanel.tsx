@@ -10,7 +10,9 @@ import {
   type Settings,
 } from '@tune/shared';
 import { MS_PER_SECOND } from '../config';
+import { Headphones, Shuffle } from 'lucide-react';
 import controls from '../styles/controls.module.css';
+import { Segmented } from './Segmented';
 import styles from './SettingsPanel.module.css';
 
 type Props = {
@@ -22,6 +24,7 @@ type Props = {
 };
 
 const GUESS_LABELS: Record<GuessMode, string> = { title: 'Song title', titleArtist: 'Title and artist bonus' };
+const MODE_ICONS: Record<GameMode, typeof Shuffle> = { auto: Shuffle, dj: Headphones };
 const MODE_LABELS: Record<GameMode, string> = { auto: 'Auto', dj: 'DJ' };
 const MODE_NOTES: Record<GameMode, string> = {
   auto: 'The game picks every song.',
@@ -60,74 +63,63 @@ export function SettingsPanel({ settings, playerCount, editable, offline, onChan
 
   return (
     <fieldset className={styles.form} aria-label="Game settings" disabled={offline}>
-      <div className={styles.field}>
-        <label htmlFor="setting-mode">Mode</label>
-        <select
-          id="setting-mode"
-          className={controls.input}
-          value={settings.mode}
-          aria-describedby="setting-mode-note"
-          onChange={(e) => onChange({ mode: e.target.value as GameMode })}
-        >
-          {MODES.map((m) => (
-            <option key={m} value={m}>
-              {MODE_LABELS[m]}
-            </option>
-          ))}
-        </select>
-        <span id="setting-mode-note" className={styles.note}>
-          {MODE_NOTES[settings.mode]}
-        </span>
-      </div>
+      <Segmented
+        label="Mode"
+        tiles
+        note={MODE_NOTES[settings.mode]}
+        value={settings.mode}
+        options={MODES.map((m) => {
+          const Icon = MODE_ICONS[m];
+          return {
+            value: m,
+            label: (
+              <>
+                <Icon size={22} strokeWidth={2.5} />
+                {MODE_LABELS[m]}
+              </>
+            ),
+          };
+        })}
+        onChange={(mode) => onChange({ mode })}
+      />
       {dj ? (
-        <label className={styles.field}>
-          <span>Turns per player</span>
-          <select
-            className={controls.input}
-            value={settings.turnsPerPlayer}
-            onChange={(e) => onChange({ turnsPerPlayer: Number(e.target.value) })}
-          >
-            {TURN_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Segmented
+          label="Turns per player"
+          value={settings.turnsPerPlayer}
+          options={TURN_OPTIONS.map((n) => ({ value: n, label: n }))}
+          onChange={(turnsPerPlayer) => onChange({ turnsPerPlayer })}
+        />
       ) : (
-        <label className={styles.field}>
-          <span>Songs</span>
-          <select
-            className={controls.input}
-            value={settings.songCount}
-            onChange={(e) => onChange({ songCount: Number(e.target.value) })}
-          >
-            {SONG_COUNT_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Segmented
+          label="Songs"
+          value={settings.songCount}
+          options={SONG_COUNT_OPTIONS.map((n) => ({ value: n, label: n }))}
+          onChange={(songCount) => onChange({ songCount })}
+        />
       )}
-      <label className={styles.field}>
-        <span>Time per song</span>
-        <select
-          className={controls.input}
-          value={settings.roundTimeMs}
-          onChange={(e) => onChange({ roundTimeMs: Number(e.target.value) })}
-        >
-          {ROUND_TIME_OPTIONS_MS.map((ms) => (
-            <option key={ms} value={ms}>
-              {seconds(ms)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.field}>
+      <Segmented
+        label="Time per song"
+        value={settings.roundTimeMs}
+        options={ROUND_TIME_OPTIONS_MS.map((ms) => ({
+          value: ms,
+          label: (
+            <span>
+              {ms / MS_PER_SECOND} <abbr className={styles.unit}>s</abbr>
+            </span>
+          ),
+        }))}
+        onChange={(roundTimeMs) => onChange({ roundTimeMs })}
+      />
+      <Segmented
+        label="Guess"
+        value={settings.guessMode}
+        options={GUESS_MODES.map((m) => ({ value: m, label: GUESS_LABELS[m] }))}
+        onChange={(guessMode) => onChange({ guessMode })}
+      />
+      <label className={styles.inline}>
         <span>Max players</span>
         <select
-          className={controls.input}
+          className={`${controls.input} ${styles.select}`}
           value={settings.maxPlayers}
           onChange={(e) => onChange({ maxPlayers: Number(e.target.value) })}
         >
@@ -138,23 +130,14 @@ export function SettingsPanel({ settings, playerCount, editable, offline, onChan
           ))}
         </select>
       </label>
-      <label className={styles.field}>
-        <span>Guess</span>
-        <select
-          className={controls.input}
-          value={settings.guessMode}
-          onChange={(e) => onChange({ guessMode: e.target.value as GuessMode })}
-        >
-          {GUESS_MODES.map((m) => (
-            <option key={m} value={m}>
-              {GUESS_LABELS[m]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={styles.check}>
-        <input type="checkbox" checked={settings.hints} onChange={(e) => onChange({ hints: e.target.checked })} />
+      <label className={styles.inline}>
         <span>Show hint letters</span>
+        <input
+          type="checkbox"
+          className={controls.switch}
+          checked={settings.hints}
+          onChange={(e) => onChange({ hints: e.target.checked })}
+        />
       </label>
     </fieldset>
   );

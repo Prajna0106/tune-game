@@ -246,15 +246,24 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource/baloo-2':
-        specifier: ^5.1.0
-        version: 5.3.1
-      '@fontsource/mukta':
-        specifier: ^5.1.0
-        version: 5.3.1
+      '@fontsource-variable/anek-devanagari':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/anek-latin':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource-variable/anek-tamil':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/shrikhand':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@tune/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      lucide-react:
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -869,11 +878,17 @@ packages:
   '@fastify/proxy-addr@5.1.3':
     resolution: {integrity: sha512-ptgIgB+abBNTs5lsKNvFaKMCauPaTOE6ZIjxJr3FxCLehmYQQKYGg4srwwNICR9QQlFrYw59jWAo+i9GalVCaw==}
 
-  '@fontsource/baloo-2@5.3.1':
-    resolution: {integrity: sha512-2rhPp7Ael9UFdXDTN5jTXfc4EiLUSzR6XsTBlE4o5n500mzcgb+BOVN9O7w7cx4I9mPg3+K3eVYbCEJJoQZRLA==}
+  '@fontsource-variable/anek-devanagari@6.0.0':
+    resolution: {integrity: sha512-5TccSE0wgCP3ofLrmWWUuOVYN+hqptjGomHjXZ81StTm1Na4lw7K56E/B8S2cGVYdY81LBj+3yEc3gxiM5tfXQ==}
 
-  '@fontsource/mukta@5.3.1':
-    resolution: {integrity: sha512-sBs+y62PNRLg0fZ0EhwN+nWf4y1RBZae/yCRcfkDPH9j/uOFGzwW96Co8NMuy6ySn6s+9fWjTlCkg0o5ouMyNw==}
+  '@fontsource-variable/anek-latin@6.0.1':
+    resolution: {integrity: sha512-ysir/2O2QJrUzVNodoqs8PBE2kfGS4NYR1kg+umPZckgE7hMoRz9EFwF87oEHzcGM1sPcNdZIlo7ibnw2xGWhw==}
+
+  '@fontsource-variable/anek-tamil@6.0.0':
+    resolution: {integrity: sha512-T5wkepTuUHQoIN5U/P1N+f1EUQZPxwqW2XSLbqJcSUji3SyiKJuTDjVuyVAiamN6rPF1701HGUqPXXJKsrfFNQ==}
+
+  '@fontsource/shrikhand@6.0.0':
+    resolution: {integrity: sha512-5BuFjwi33hZCh9kJxGJ+22IWsdvIy8iRJf5Cs1Sjqm6+yeHvY47foFUqPD/M2UIGWk/tQ0/z+hOE6Nmkxdq/nA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1763,6 +1778,15 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
+
+  lucide-react@1.96.0:
+    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
@@ -2935,9 +2959,13 @@ snapshots:
       '@fastify/forwarded': 3.1.2
       ipaddr.js: 2.5.0
 
-  '@fontsource/baloo-2@5.3.1': {}
+  '@fontsource-variable/anek-devanagari@6.0.0': {}
 
-  '@fontsource/mukta@5.3.1': {}
+  '@fontsource-variable/anek-latin@6.0.1': {}
+
+  '@fontsource-variable/anek-tamil@6.0.0': {}
+
+  '@fontsource/shrikhand@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -3896,6 +3924,12 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   lz-string@1.5.0: {}
 

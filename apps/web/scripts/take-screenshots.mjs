@@ -84,8 +84,11 @@ for (const v of views) {
       await page.getByRole('button', { name: s.scene, exact: true }).click();
     }
     await page.addStyleTag({ content: '[data-testid="state-switcher"] { display: none; }' });
+    // On a full-page picture the floating bar would cover the middle of the page.
+    if (s.name.startsWith('lobby')) await page.addStyleTag({ content: 'footer { position: static !important; }' });
     await page.waitForTimeout(s.settle ?? SETTLE_MS);
     for (const name of s.click ?? []) await page.getByRole('button', { name, exact: true }).click();
+    if (s.click) await page.waitForTimeout(SETTLE_MS); // the dialog fades in
     await page.screenshot({ path: path.join(OUT, `${s.name}-${v.tag}.png`), fullPage: s.name.startsWith('lobby') });
   }
   await context.close();

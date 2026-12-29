@@ -1,14 +1,43 @@
+.box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
 .timer {
-  font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 800;
+  font-stretch: 115%;
   font-size: var(--text-timer);
-  line-height: 1;
+  line-height: 0.8;
+  padding-top: 0.12em;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   color: var(--tape);
 }
-.hot {
+.bar {
+  position: relative;
+  height: 6px;
+  min-width: 96px;
+  border-radius: 3px;
+  background: var(--deck-high);
+  overflow: hidden;
+}
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--tape);
+  transform-origin: left;
+  transform: scaleX(var(--left));
+  transition: transform 220ms linear;
+}
+.hot .timer {
   color: var(--hot);
   animation: pulse 1s ease-in-out infinite;
+}
+.hot .bar::after {
+  background: var(--hot);
 }
 @keyframes pulse {
   0%,
@@ -16,6 +45,14 @@
     transform: scale(1);
   }
   50% {
-    transform: scale(1.12);
+    transform: scale(1.14);
+  }
+}
+@media (min-width: 900px) {
+  .timer {
+    font-size: 3rem;
+  }
+  .bar {
+    min-width: 180px;
   }
 }

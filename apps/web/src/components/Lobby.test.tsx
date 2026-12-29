@@ -6,14 +6,16 @@ import { DEFAULT_SETTINGS } from '@tune/shared';
 import { makePlayer, makeRoom, renderGame } from '../test-utils';
 import { Lobby } from './Lobby';
 
+const option = (group: string, name: string) =>
+  within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name });
+
 describe('Lobby', () => {
-  it('host edits settings and can kick', async () => {
+  it('host edits settings and opens the options of a player', async () => {
     const { socket } = renderGame(<Lobby />, makeRoom());
-    expect(screen.getByLabelText('Songs')).toBeEnabled();
-    await userEvent.selectOptions(screen.getByLabelText('Songs'), '15');
+    expect(option('Songs', '10')).toBeChecked();
+    await userEvent.click(option('Songs', '15'));
     expect(socket.sent.find((s) => s.event === 'room:settings')?.args[0]).toEqual({ songCount: 15 });
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Ravi' }));
-    expect(socket.sent.some((s) => s.event === 'room:kick')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Options for Ravi' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Start game' })).toBeEnabled();
   });
 
@@ -50,9 +52,8 @@ describe('Lobby', () => {
   it('turns off what needs the server while offline', () => {
     const { socket } = renderGame(<Lobby />, makeRoom());
     act(() => socket.setStatus('reconnecting'));
-    expect(screen.getByLabelText('Songs')).toBeDisabled();
+    expect(option('Songs', '10')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'All songs' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Remove Ravi' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Start game' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Leave room' })).toBeEnabled();
   });
@@ -95,18 +96,18 @@ describe('Lobby', () => {
   it('DJ mode swaps the song count for turns per player', async () => {
     const auto = renderGame(<Lobby />, makeRoom());
     expect(screen.queryByLabelText('Turns per player')).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText('Mode'), 'DJ');
+    await userEvent.click(option('Mode', 'DJ'));
     expect(lastPatch(auto.socket)).toEqual({ mode: 'dj' });
     auto.unmount();
     const dj = renderGame(<Lobby />, makeRoom({ settings: { ...DEFAULT_SETTINGS, mode: 'dj' } }));
     expect(screen.queryByLabelText('Songs')).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText('Turns per player'), '3');
+    await userEvent.click(option('Turns per player', '3'));
     expect(lastPatch(dj.socket)).toEqual({ turnsPerPlayer: 3 });
   });
 
   it('host sets the artist bonus', async () => {
     const { socket } = renderGame(<Lobby />, makeRoom());
-    await userEvent.selectOptions(screen.getByLabelText('Guess'), 'Title and artist bonus');
+    await userEvent.click(option('Guess', 'Title and artist bonus'));
     expect(lastPatch(socket)).toEqual({ guessMode: 'titleArtist' });
   });
 

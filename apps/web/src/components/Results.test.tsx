@@ -27,6 +27,22 @@ const finished = (hostId = 'me') =>
   });
 
 describe('Results', () => {
+  it('names the winner, and says "You" to the winner', () => {
+    const mine = renderGame(<Results />, finished());
+    expect(screen.getByText('You win!')).toBeInTheDocument();
+    mine.unmount();
+    const room = finished();
+    const [first, second] = room.results?.ranking ?? [];
+    if (!first || !second || !room.results) throw new Error('two players expected');
+    const others = { ...room.results, ranking: [{ ...second, rank: 1 }, { ...first, rank: 2 }] };
+    const theirs = renderGame(<Results />, { ...room, results: others });
+    expect(screen.getByText('Ravi wins!')).toBeInTheDocument();
+    theirs.unmount();
+    const tied = { ...room.results, ranking: [first, { ...second, rank: 1 }] };
+    renderGame(<Results />, { ...room, results: tied });
+    expect(screen.getByText('It is a tie at the top!')).toBeInTheDocument();
+  });
+
   it('loads no YouTube player until a button is clicked', () => {
     const { container } = renderGame(<Results />, finished());
     expect(container.querySelector('iframe')).toBeNull();

@@ -1,17 +1,28 @@
 .avatar {
+  --size: var(--avatar, 36px);
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--size);
+  height: var(--size);
   flex: none;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--label);
-  font-size: 1.125rem;
   line-height: 1;
+}
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .reaction {
   background: var(--label);
-  outline: 2px solid var(--tape);
-  border-radius: var(--radius-control);
-  font-size: 1.25rem;
+  box-shadow: 0 0 0 2px var(--sun);
+  font-size: calc(var(--size) * 0.62);
+  animation: pop var(--ms-pop) var(--ease-pop);
+}
+@keyframes pop {
+  from {
+    transform: scale(0.3) rotate(-25deg);
+  }
 }

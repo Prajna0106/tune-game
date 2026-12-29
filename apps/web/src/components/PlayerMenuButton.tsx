@@ -1,3 +1,4 @@
+import { EllipsisVertical } from 'lucide-react';
 import type { PublicPlayer } from '@tune/shared';
 import { keepGuessFocus } from '../lib/focus';
 import { useActions } from '../state/GameProvider';
@@ -17,7 +18,7 @@ export function PlayerMenuButton(props: { player: PublicPlayer; selfId: string }
       onMouseDown={keepGuessFocus}
       onClick={() => openDialog({ kind: 'player', playerId: id })}
     >
-      <span aria-hidden="true">⋮</span>
+      <EllipsisVertical size={20} strokeWidth={2.5} />
     </button>
   );
 }

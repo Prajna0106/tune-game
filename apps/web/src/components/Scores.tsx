@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check } from 'lucide-react';
 import { rankPlayers, type PublicPlayer } from '@tune/shared';
 import { PlayerAvatar } from './Avatar';
 import { langOf } from '../lib/lang';
@@ -39,6 +40,7 @@ export function Scores(props: {
           const classes = [styles.row];
           if (p.id === props.selfId) classes.push(styles.me);
           if (p.id === props.selfId && p.correct) classes.push(styles.flash);
+          if (p.correct) classes.push(styles.solved);
           if (!p.connected) classes.push(styles.away);
           return (
             <li key={p.id} className={classes.join(' ')} data-testid={`score-${p.id}`}>
@@ -60,7 +62,7 @@ export function Scores(props: {
               <span className={styles.tick}>
                 {p.correct ? (
                   <span role="img" aria-label="got it">
-                    ✓
+                    <Check size={14} strokeWidth={4} />
                   </span>
                 ) : null}
               </span>

@@ -1,3 +1,4 @@
+import { Check, SkipForward } from 'lucide-react';
 import type { PublicState } from '@tune/shared';
 import { keepGuessFocus } from '../lib/focus';
 import { useActions, useGameState } from '../state/GameProvider';
@@ -23,10 +24,8 @@ export function SkipVote(props: { room: PublicState }) {
         if (!voted) void voteSkip();
       }}
     >
-      <span className={styles.word}>
-        {voted ? <span aria-hidden="true">✓ </span> : null}
-        Skip:
-      </span>{' '}
+      {voted ? <Check size={18} strokeWidth={3.5} /> : <SkipForward size={18} strokeWidth={2.5} fill="currentColor" />}
+      <span>Skip:</span>{' '}
       <span className={styles.count}>
         {round.skipVotes} of {votesNeeded}
       </span>

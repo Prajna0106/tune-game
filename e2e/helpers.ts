@@ -32,9 +32,15 @@ export async function joinRoom(page: Page, name: string, code: string): Promise<
   await expect(page.getByText('Waiting for the host to start the game.')).toBeVisible();
 }
 
+export async function chooseSetting(host: Page, setting: string, option: string): Promise<void> {
+  const group = host.getByRole('radiogroup', { name: setting, exact: true });
+  await group.getByText(option, { exact: true }).click();
+  await expect(group.getByRole('radio', { name: option, exact: true })).toBeChecked();
+}
+
 /** Five songs leave room for the admin test, which turns one of the ten test songs off for a moment. */
 export async function chooseFiveSongs(host: Page): Promise<void> {
-  await host.getByRole('combobox', { name: 'Songs' }).selectOption('5');
+  await chooseSetting(host, 'Songs', '5');
 }
 
 export async function startGame(host: Page): Promise<void> {

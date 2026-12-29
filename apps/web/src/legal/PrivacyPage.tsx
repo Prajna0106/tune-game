@@ -34,7 +34,7 @@ export function PrivacyPage() {
   }, []);
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-lights="up">
       <a className={styles.link} href="/">
         Back to the game
       </a>

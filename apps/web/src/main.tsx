@@ -1,11 +1,7 @@
-import '@fontsource/baloo-2/latin-600.css';
-import '@fontsource/baloo-2/latin-700.css';
-import '@fontsource/baloo-2/devanagari-600.css';
-import '@fontsource/baloo-2/devanagari-700.css';
-import '@fontsource/mukta/latin-400.css';
-import '@fontsource/mukta/latin-600.css';
-import '@fontsource/mukta/devanagari-400.css';
-import '@fontsource/mukta/devanagari-600.css';
+import '@fontsource-variable/anek-latin/wdth.css';
+import '@fontsource-variable/anek-devanagari/wdth.css';
+import '@fontsource-variable/anek-tamil/wdth.css';
+import '@fontsource/shrikhand/latin-400.css';
 import './styles/global.css';
 
 import type { ReactNode } from 'react';

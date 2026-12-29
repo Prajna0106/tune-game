@@ -1,9 +1,11 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 .reasons {
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   border: 0;
@@ -11,34 +13,45 @@
 }
 .legend {
   padding: 0;
-  margin-bottom: var(--space-1);
-  font-weight: 600;
+  margin-bottom: var(--space-2);
+  color: var(--ink-soft);
+  font-weight: 650;
 }
 .reason {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--touch);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--label-low);
+  font-weight: 650;
+  cursor: pointer;
+}
+.reason:has(:checked) {
+  background: var(--ink);
+  color: var(--label);
 }
 .reason input {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   margin: 0;
   flex: none;
-  accent-color: var(--ink);
+  accent-color: var(--rani);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 .problem {
   margin: 0;
   color: var(--hot-ink);
-  font-weight: 600;
+  font-weight: 700;
 }
 .thanks {
   margin: 0;
   color: var(--correct-ink);
-  font-weight: 600;
+  font-size: 1.125rem;
+  font-weight: 750;
 }

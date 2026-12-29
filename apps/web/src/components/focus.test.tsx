@@ -24,7 +24,7 @@ describe('focus on the heading', () => {
 
   it('moves there when the control that had it is gone', () => {
     const { socket } = renderGame(<App home={home} />, makeRoom());
-    screen.getByRole('button', { name: 'Remove Ravi' }).focus();
+    screen.getByRole('button', { name: 'Options for Ravi' }).focus();
     act(() => socket.receive('room:state', makeRoom({ players: [makePlayer('me', { isHost: true })] })));
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
@@ -34,7 +34,7 @@ describe('focus on the heading', () => {
     const more = makeRoom({ players: [...makeRoom().players, makePlayer('asha')] });
     act(() => socket.receive('room:state', more));
     expect(document.body).toHaveFocus();
-    const songs = screen.getByLabelText('Songs');
+    const songs = screen.getByRole('radio', { name: '10' });
     songs.focus();
     act(() => socket.receive('room:state', makeRoom()));
     expect(songs).toHaveFocus();

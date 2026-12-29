@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Check, Crown, Link2, LogOut, Play } from 'lucide-react';
 import { ERROR_MESSAGES, MIN_PLAYERS } from '@tune/shared';
 import { COPY_NOTICE_MS } from '../config';
+import { langOf } from '../lib/lang';
 import { useActions, useGameState } from '../state/GameProvider';
 import controls from '../styles/controls.module.css';
 import { PlayerAvatar } from './Avatar';
@@ -40,6 +42,8 @@ export function Lobby() {
   // The reason beside Start already says it, in the same words.
   const repeated = isHost && reason !== null && notice === 'TOO_FEW_SONGS';
 
+  const openSeats = Math.max(0, room.settings.maxPlayers - room.players.length);
+
   const copyLink = async () => {
     try {
       // Missing on a plain http address, and some browsers refuse it.
@@ -52,59 +56,73 @@ export function Lobby() {
   };
 
   return (
-    <main className={styles.lobby}>
+    <main className={styles.lobby} data-lights="up">
       <header className={styles.head}>
-        <h1>Lobby</h1>
-        <div className={styles.code}>
-          <span className={styles.codeLabel}>Room code</span>
-          <strong className={styles.codeValue} data-testid="room-code">
-            {room.code}
-          </strong>
-          <button type="button" className={controls.secondary} onClick={() => void copyLink()}>
+        <div>
+          <h1 className={styles.title}>Lobby</h1>
+          <p className={styles.lead}>
+            Send the code to your friends.{isHost ? ' The party starts when you do.' : ''}
+          </p>
+        </div>
+        <div className={styles.ticket}>
+          <div className={styles.stub}>
+            <span className={styles.codeLabel}>Room code</span>
+            <strong className={styles.codeValue} data-testid="room-code">
+              {room.code}
+            </strong>
+          </div>
+          <button type="button" className={controls.button} onClick={() => void copyLink()}>
+            {copy === 'done' ? <Check size={20} strokeWidth={3} /> : <Link2 size={20} strokeWidth={2.5} />}
             Copy link
           </button>
-          <span role="status" className={styles.copied}>
-            {copy === 'done' ? 'Link copied' : null}
-            {copy === 'failed' ? (
-              <>
-                Copy this link: <span className={styles.link}>{link}</span>
-              </>
-            ) : null}
-          </span>
         </div>
+        <p role="status" className={styles.copied}>
+          {copy === 'done' ? 'Link copied' : null}
+          {copy === 'failed' ? (
+            <>
+              Copy this link: <span className={styles.link}>{link}</span>
+            </>
+          ) : null}
+        </p>
       </header>
 
       <div className={styles.columns}>
         <div className={styles.column}>
           <section className={controls.panel} aria-labelledby="players-heading">
             <h2 id="players-heading" className={styles.heading}>
-              Players ({room.players.length}/{room.settings.maxPlayers})
+              Players{' '}
+              <span className={styles.tally}>
+                {room.players.length}/{room.settings.maxPlayers}
+              </span>
             </h2>
             <ul className={styles.players}>
               {room.players.map((p) => (
                 <li key={p.id} className={p.connected ? styles.player : `${styles.player} ${styles.away}`}>
-                  <PlayerAvatar playerId={p.id} index={p.avatar} />
-                  <span className={styles.name}>
-                    {p.name}
-                    {p.id === room.you.playerId ? ' (you)' : ''}
-                    {!p.connected ? <span className={styles.badge}> reconnecting</span> : null}
-                    <span className={styles.votes}>
-                      <KickVotes player={p} votesNeeded={room.kickVotesNeeded} />
-                    </span>
+                  <span className={styles.face}>
+                    <PlayerAvatar playerId={p.id} index={p.avatar} />
+                    {p.isHost ? (
+                      <span className={styles.crown}>
+                        <Crown size={16} strokeWidth={2.5} fill="currentColor" />
+                        <span className="visually-hidden">Host</span>
+                      </span>
+                    ) : null}
                   </span>
-                  {p.isHost ? <span className={styles.badge}>Host</span> : null}
-                  {isHost && p.id !== room.you.playerId ? (
-                    <button
-                      type="button"
-                      className={styles.kick}
-                      aria-label={`Remove ${p.name}`}
-                      disabled={offline}
-                      onClick={() => void actions.kick(p.id)}
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                  <PlayerMenuButton player={p} selfId={room.you.playerId} />
+                  <span className={styles.name} lang={langOf(p.name)}>
+                    {p.name}
+                  </span>
+                  <span className={styles.notes}>
+                    {p.id === room.you.playerId ? <span>you</span> : null}
+                    {!p.connected ? <span>reconnecting</span> : null}
+                    <KickVotes player={p} votesNeeded={room.kickVotesNeeded} />
+                  </span>
+                  <span className={styles.options}>
+                    <PlayerMenuButton player={p} selfId={room.you.playerId} />
+                  </span>
+                </li>
+              ))}
+              {Array.from({ length: openSeats }, (_, i) => (
+                <li key={`open-${i}`} className={styles.open} aria-hidden="true">
+                  <span />
                 </li>
               ))}
             </ul>
@@ -141,32 +159,32 @@ export function Lobby() {
         </section>
       </div>
 
-      {repeated ? null : <ErrorText code={notice} />}
-
       <footer className={styles.footer}>
-        {isHost ? (
-          <>
-            <button
-              type="button"
-              className={controls.button}
-              disabled={offline || reason !== null}
-              aria-describedby={reason ? 'start-reason' : undefined}
-              onClick={() => void actions.startGame()}
-            >
-              Start game
-            </button>
-            {reason ? (
-              <span id="start-reason" className={styles.reason}>
-                {reason}
-              </span>
-            ) : null}
-          </>
-        ) : (
-          <p className={styles.waiting}>Waiting for the host to start the game.</p>
-        )}
+        <div className={styles.footText}>
+          {repeated ? null : <ErrorText code={notice} />}
+          {isHost && reason ? (
+            <p id="start-reason" className={styles.reason}>
+              {reason}
+            </p>
+          ) : null}
+          {!isHost ? <p className={styles.waiting}>Waiting for the host to start the game.</p> : null}
+        </div>
         <button type="button" className={controls.secondary} onClick={actions.leaveRoom}>
+          <LogOut size={20} strokeWidth={2.5} />
           Leave room
         </button>
+        {isHost ? (
+          <button
+            type="button"
+            className={`${controls.button} ${controls.big} ${styles.start}`}
+            disabled={offline || reason !== null}
+            aria-describedby={reason ? 'start-reason' : undefined}
+            onClick={() => void actions.startGame()}
+          >
+            <Play size={22} fill="currentColor" />
+            Start game
+          </button>
+        ) : null}
       </footer>
     </main>
   );

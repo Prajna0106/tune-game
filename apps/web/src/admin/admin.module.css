@@ -14,6 +14,12 @@
   max-width: 400px;
   margin: var(--space-6) auto 0;
 }
+.login h2 {
+  margin-bottom: var(--space-4);
+}
+.login button {
+  margin-top: var(--space-4);
+}
 .loginNotice {
   margin: 0 0 var(--space-3);
 }

@@ -1,13 +1,13 @@
-import { avatarGlyph } from '../lib/avatars';
+import { avatarPicture } from '../lib/avatars';
 import { reactionLabel } from '../lib/labels';
 import { useGameState } from '../state/GameProvider';
 import styles from './Avatar.module.css';
 
-/** Decorative: the name is always next to it. */
+/** Decorative: the name is always next to it. Set `--avatar` on a parent to change the size. */
 export function Avatar(props: { index: number }) {
   return (
     <span className={styles.avatar} aria-hidden="true">
-      {avatarGlyph(props.index)}
+      <img src={avatarPicture(props.index)} alt="" draggable={false} />
     </span>
   );
 }

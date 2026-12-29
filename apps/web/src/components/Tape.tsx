@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { Check, Volume2 } from 'lucide-react';
 import type { DjChoice, Mask } from '@tune/shared';
 import { useProgressVar } from '../lib/hooks';
+import { Cassette } from './Cassette';
 import { FitText } from './FitText';
 import { MaskedTitle } from './MaskedTitle';
 import { langOf } from '../lib/lang';
@@ -14,6 +16,10 @@ export type TapeStatus =
   | { kind: 'blocked'; onUnlock: () => void };
 
 export type TapeProps = {
+  /** Place of the song in the game. It decides the colour. */
+  index: number;
+  /** Small print on the label */
+  note?: string;
   mask: Mask | null;
   /** Shown instead of the blanks, for the player who got it. */
   ownTitle: { title: string; points: number } | null;
@@ -40,58 +46,46 @@ const DJ_TEXT = {
   unknown: 'You are the DJ.',
 } as const;
 
-function Reel(props: { side: 'left' | 'right'; spinning: boolean }) {
-  return (
-    <div className={props.side === 'left' ? styles.reelLeft : styles.reelRight} data-testid={`reel-${props.side}`}>
-      <div className={props.spinning ? `${styles.reel} ${styles.spin}` : styles.reel} data-spinning={props.spinning}>
-        <span className={styles.spoke} />
-        <span className={styles.spoke} />
-        <span className={styles.spoke} />
-      </div>
-    </div>
-  );
-}
-
 export function Tape(props: TapeProps) {
   const { mask, ownTitle, artist = null, waitsFor, hint = null, djSource = null, djPick = null, status, playing, detail } = props;
   const ref = useProgressVar(playing);
 
   return (
-    <section className={styles.tape} ref={ref} aria-label="Song tape">
-      <div className={styles.label} data-waits-title={waitsFor?.title ?? false} data-waits-artist={waitsFor?.artist ?? false}>
-        {ownTitle ? (
-          <div className={styles.own}>
-            <FitText text={ownTitle.title} testId="own-title" />
-            <p className={styles.points} data-testid="own-points">
-              <span aria-hidden="true">✓ </span>You got it! +{ownTitle.points}
+    <section className={styles.tape} aria-label="Song tape">
+      <Cassette index={props.index} note={props.note} spinning={playing} progressRef={ref} className={styles.cassette}>
+        <div
+          className={styles.answer}
+          data-waits-title={waitsFor?.title ?? false}
+          data-waits-artist={waitsFor?.artist ?? false}
+        >
+          {ownTitle ? (
+            <div className={styles.own}>
+              <FitText text={ownTitle.title} testId="own-title" />
+              <p className={styles.points} data-testid="own-points">
+                <Check size={22} strokeWidth={4} />
+                You got it! +{ownTitle.points}
+              </p>
+            </div>
+          ) : djPick ? (
+            <div className={styles.own}>
+              <FitText text={djPick.title} testId="dj-pick" />
+              <p className={styles.djArtist} lang={langOf(djPick.artist)}>
+                {djPick.artist}
+              </p>
+            </div>
+          ) : mask ? (
+            <MaskedTitle mask={mask} />
+          ) : (
+            <p className={styles.noMask}>Listen closely</p>
+          )}
+          {artist ? (
+            <p className={styles.artist} data-testid="own-artist">
+              <Check size={16} strokeWidth={4} />+{artist.points} artist:{' '}
+              <span lang={langOf(artist.name)}>{artist.name}</span>
             </p>
-          </div>
-        ) : djPick ? (
-          <div className={styles.own}>
-            <FitText text={djPick.title} testId="dj-pick" />
-            <p className={styles.djArtist} lang={langOf(djPick.artist)}>
-              {djPick.artist}
-            </p>
-          </div>
-        ) : mask ? (
-          <MaskedTitle mask={mask} />
-        ) : (
-          <p className={styles.noMask}>Listen closely</p>
-        )}
-        {artist ? (
-          <p className={styles.artist} data-testid="own-artist">
-            <span aria-hidden="true">✓ </span>+{artist.points} artist: <span lang={langOf(artist.name)}>{artist.name}</span>
-          </p>
-        ) : null}
-      </div>
-      <div className={styles.window}>
-        <Reel side="left" spinning={playing} />
-        <div className={styles.strip} aria-hidden="true" />
-        <Reel side="right" spinning={playing} />
-      </div>
-      <div className={styles.flatBar} aria-hidden="true">
-        <div className={styles.flatFill} />
-      </div>
+          ) : null}
+        </div>
+      </Cassette>
       {djSource ? (
         <p className={styles.status} role="status">
           {DJ_TEXT[djSource]} Watch them guess.
@@ -130,6 +124,7 @@ function StatusLine({ status, isDj }: { status: TapeStatus; isDj: boolean }) {
     case 'blocked':
       return (
         <button type="button" className={`${styles.unlock} on-light`} onClick={status.onUnlock}>
+          <Volume2 size={24} strokeWidth={2.5} />
           Tap to turn on sound
         </button>
       );

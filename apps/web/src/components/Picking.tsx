@@ -1,7 +1,12 @@
+import type { CSSProperties } from 'react';
+import { Check } from 'lucide-react';
+import { PICKING_MS } from '@tune/shared';
 import { useServerNow } from '../lib/hooks';
 import { langOf } from '../lib/lang';
 import { useActions, useGameState } from '../state/GameProvider';
 import type { DjChoiceIndex } from '../state/game-client';
+import { Avatar } from './Avatar';
+import { Cassette } from './Cassette';
 import { Scores } from './Scores';
 import { ScreenError } from './ScreenError';
 import { Timer } from './Timer';
@@ -27,13 +32,18 @@ export function Picking() {
         <p className={styles.count}>
           Song {picking.index} of {picking.total}
         </p>
-        <Timer msLeft={msLeft} running={msLeft > 0} />
+        <Timer msLeft={msLeft} running={msLeft > 0} totalMs={PICKING_MS} />
         <VolumeControl />
       </header>
       {isDj ? (
-        <Choices />
+        <Choices picking={picking.index} />
       ) : (
         <section className={styles.waiting}>
+          {dj ? (
+            <span className={styles.record}>
+              <Avatar index={dj.avatar} />
+            </span>
+          ) : null}
           <h1 className={styles.title}>
             {dj?.name ?? 'The DJ'} is choosing a song
           </h1>
@@ -41,12 +51,15 @@ export function Picking() {
         </section>
       )}
       <ScreenError />
-      <Scores players={room.players} selfId={room.you.playerId} kickVotesNeeded={room.kickVotesNeeded} />
+      <div className={styles.scores}>
+        <Scores players={room.players} selfId={room.you.playerId} kickVotesNeeded={room.kickVotesNeeded} />
+      </div>
     </main>
   );
 }
 
-function Choices() {
+/** The first one has the colour the song will have. */
+function Choices({ picking }: { picking: number }) {
   const { djChoices, djPick, conn } = useGameState();
   const { pickSong } = useActions();
   const picked = djPick !== null;
@@ -66,21 +79,30 @@ function Choices() {
             if (!choice) return null;
             const mine = djPick?.choice.title === choice.title && djPick.choice.artist === choice.artist;
             return (
-              <li key={i}>
+              <li key={i} style={{ '--i': i } as CSSProperties}>
                 <button
                   type="button"
-                  className={mine ? `${styles.choice} ${styles.mine} on-light` : `${styles.choice} on-light`}
+                  className={mine ? `${styles.choice} ${styles.mine}` : styles.choice}
                   disabled={conn !== 'connected' || (picked && !mine)}
                   aria-pressed={mine}
                   onClick={() => void pickSong(i)}
                 >
-                  <span className={styles.songTitle} lang={langOf(choice.title)}>
-                    {choice.title}
-                  </span>{' '}
-                  <span className={styles.songArtist} lang={langOf(choice.artist)}>
-                    {choice.artist}
-                  </span>
-                  {mine ? <span className={styles.picked}>✓ Picked</span> : null}
+                  <Cassette index={picking + i}>
+                    <span className={styles.text}>
+                      <span className={styles.songTitle} lang={langOf(choice.title)}>
+                        {choice.title}
+                      </span>{' '}
+                      <span className={styles.songArtist} lang={langOf(choice.artist)}>
+                        {choice.artist}
+                      </span>
+                    </span>
+                  </Cassette>
+                  {mine ? (
+                    <span className={styles.picked}>
+                      <Check size={20} strokeWidth={4} />
+                      Picked
+                    </span>
+                  ) : null}
                 </button>
               </li>
             );

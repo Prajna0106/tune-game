@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
+import controls from '../styles/controls.module.css';
 import { RETURNS_FOCUS } from '../lib/focus';
 import { useAudio } from '../state/GameProvider';
 import styles from './VolumeControl.module.css';
@@ -42,7 +44,7 @@ export function VolumeControl() {
         aria-controls="volume-panel"
         onClick={() => setOpen((o) => !o)}
       >
-        {vol.muted ? 'Vol (muted)' : 'Vol'}
+        {vol.muted ? <VolumeX size={22} strokeWidth={2.5} /> : <Volume2 size={22} strokeWidth={2.5} />}
       </button>
       <div id="volume-panel" className={open ? `${styles.panel} ${styles.open}` : styles.panel}>
         <label className={styles.row}>
@@ -76,15 +78,16 @@ export function VolumeControl() {
           />
         </label>
         <label className={styles.mute}>
+          <span>Mute</span>
           <input
             type="checkbox"
+            className={controls.switch}
             checked={vol.muted}
             onChange={(e) => {
               audio.setMuted(e.target.checked);
               refresh();
             }}
           />
-          <span>Mute</span>
         </label>
       </div>
     </div>

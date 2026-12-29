@@ -13,20 +13,41 @@ body,
   min-height: 100%;
 }
 
-body {
+html {
   background: var(--deck);
-  color: var(--label);
+}
+
+body {
+  color: var(--text);
   font-family: var(--font-body);
   font-size: var(--text-body);
+  font-weight: 450;
   line-height: 1.4;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The room behind every screen. Lights down: one soft spot on the tape. Lights up: a poster sunburst. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(60rem 38rem at 50% 42%, #125058 0%, #0a363b 45%, var(--night) 78%);
+}
+body:has([data-lights='up'])::before {
+  background:
+    radial-gradient(48rem 48rem at var(--rays-x, 50%) var(--rays-y, 40%), #ffe08a 0%, transparent 65%),
+    repeating-conic-gradient(from 3deg at var(--rays-x, 50%) var(--rays-y, 40%), #ffc94f 0 7.5deg, var(--sun) 7.5deg 15deg);
 }
 
 h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 800;
+  font-stretch: 108%;
+  letter-spacing: -0.01em;
   margin: 0;
 }
 
@@ -39,16 +60,20 @@ select {
 
 button {
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+svg.lucide {
+  flex: none;
 }
 
 :focus-visible {
-  outline: 3px solid var(--tape);
-  outline-offset: 2px;
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
 }
 
-.on-light :focus-visible,
-.on-light:focus-visible {
-  outline-color: var(--ink);
+.on-light {
+  --ring: var(--ink);
 }
 
 /* Headings take the focus when a screen opens. They are not controls, so they show no ring. */

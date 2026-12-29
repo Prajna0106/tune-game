@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { Check, Plus } from 'lucide-react';
 import { MAX_PACKS, type LobbyCatalog } from '@tune/shared';
 import { countOf, packLabel } from '../lib/labels';
 import styles from './PackPicker.module.css';
@@ -22,9 +23,8 @@ function Chip(props: { on: boolean; disabled?: boolean; onClick: () => void; chi
       disabled={props.disabled}
       onClick={props.onClick}
     >
-      <span className={styles.tick} aria-hidden="true">
-        {props.on ? '✓' : ''}
-      </span>
+      {/* Always one of the two, so a chip keeps its width when it is switched on. */}
+      {props.on ? <Check size={18} strokeWidth={3.5} /> : <Plus size={18} strokeWidth={3} className={styles.add} />}
       {props.children}
     </button>
   );

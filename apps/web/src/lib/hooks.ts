@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { CLOCK_TICK_MS, KEYBOARD_OPEN_RATIO } from '../config';
 import { useAudio } from '../state/GameProvider';
 
@@ -55,9 +55,9 @@ export function useVisualViewport(): { height: number | null; keyboardOpen: bool
 }
 
 /** Writes audio progress (0..1) to a CSS variable every frame without re-rendering. */
-export function useProgressVar(active: boolean) {
+export function useProgressVar(active: boolean): RefObject<HTMLDivElement | null> {
   const audio = useAudio();
-  const ref = useRef<HTMLElement | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

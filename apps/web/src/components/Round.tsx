@@ -87,13 +87,13 @@ export function Round() {
       <header className={styles.head}>
         <h1 className={styles.count} aria-label={`Song ${round.index} of ${round.total}`}>
           <span className={styles.wide}>
-            Song {round.index} of {round.total}
+            Song {round.index} <span className={styles.total}>of {round.total}</span>
           </span>
           <span className={styles.narrow} aria-hidden="true">
             {round.index}/{round.total}
           </span>
         </h1>
-        <Timer msLeft={msLeft} running={running} />
+        <Timer msLeft={msLeft} running={running} totalMs={room.settings.roundTimeMs} />
         <VolumeControl />
       </header>
       <div className={styles.scores}>
@@ -101,6 +101,8 @@ export function Round() {
       </div>
       <div className={styles.tape}>
         <Tape
+          index={round.index}
+          note={`Song ${round.index}`}
           mask={round.mask}
           ownTitle={solved ? { title: solved.title, points: solved.points } : null}
           artist={artist}

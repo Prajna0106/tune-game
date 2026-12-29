@@ -7,7 +7,7 @@
   flex-wrap: wrap;
   justify-content: center;
   column-gap: 0.9em;
-  row-gap: 0.25em;
+  row-gap: 0.3em;
 }
 .word {
   display: inline-flex;
@@ -21,21 +21,25 @@
   align-items: flex-end;
   justify-content: center;
   width: 0.8em;
-  height: 1.25em;
-  border-bottom: 0.1em solid var(--ink);
+  height: 1.2em;
+  border-bottom: 0.12em solid var(--ink);
+  border-radius: 0.06em;
+  line-height: 1.12;
 }
 .punct {
   min-width: 0.4em;
   text-align: center;
 }
 .letter {
-  animation: reveal var(--ms-hint) ease-out;
+  border-bottom-color: var(--shell-low, var(--ink));
+  color: var(--shell-low, var(--ink));
 }
-@keyframes reveal {
+.letter > span {
+  animation: drop var(--ms-hint) var(--ease-pop);
+}
+@keyframes drop {
   from {
     opacity: 0;
-  }
-  to {
-    opacity: 1;
+    transform: translateY(-0.5em);
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { CHAT_MAX_LENGTH } from '@tune/shared';
 import { keepGuessFocus, useReadyBox } from '../lib/focus';
 import styles from './GuessInput.module.css';
@@ -58,8 +59,8 @@ export function GuessInput(props: GuessInputProps) {
         enterKeyHint="send"
         onChange={(e) => setText(e.target.value)}
       />
-      <button type="submit" className={styles.send} disabled={props.disabled} onMouseDown={keepGuessFocus}>
-        Go
+      <button type="submit" className={styles.send} aria-label="Go" disabled={props.disabled} onMouseDown={keepGuessFocus}>
+        <ArrowUp size={24} strokeWidth={3.5} />
       </button>
     </form>
   );

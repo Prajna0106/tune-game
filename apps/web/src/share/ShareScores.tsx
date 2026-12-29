@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Share2 } from 'lucide-react';
 import type { RankedPlayer } from '@tune/shared';
 import controls from '../styles/controls.module.css';
 import { FILE_NAME, deliver, type Delivery } from './deliver';
@@ -33,6 +34,7 @@ export function ShareScores(props: { ranking: RankedPlayer[]; songCount: number 
   return (
     <div className={styles.share}>
       <button type="button" className={busy ? `${controls.secondary} ${controls.busy}` : controls.secondary} aria-disabled={busy} onClick={() => void share()}>
+        <Share2 size={20} strokeWidth={2.5} />
         {busy ? 'Making the picture' : 'Share scores'}
       </button>
       <span role="status">{done}</span>

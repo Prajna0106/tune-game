@@ -13,8 +13,10 @@
   min-height: var(--touch);
 }
 .title {
-  color: var(--tape);
-  font-size: 2.25rem;
+  font-family: var(--font-logo);
+  font-weight: 400;
+  font-stretch: normal;
+  font-size: clamp(2rem, 7vw, 3rem);
   line-height: 1.1;
 }
 .lead {
@@ -36,14 +38,16 @@
   padding-left: var(--space-5);
 }
 .link {
-  color: var(--tape);
+  color: inherit;
+  font-weight: 650;
   text-decoration: underline;
+  text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
 .missing {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-panel);
-  background: var(--tape);
+  background: var(--label-low);
   color: var(--ink);
   font-weight: 700;
 }

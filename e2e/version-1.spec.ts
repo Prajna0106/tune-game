@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { chooseFiveSongs, createRoom, guess, joinRoom, newPlayer, startGame, titles, waitForSong } from './helpers';
+import { chooseFiveSongs, chooseSetting, createRoom, guess, joinRoom, newPlayer, startGame, titles, waitForSong } from './helpers';
 
 test('DJ mode: each player picks once, the other guesses, both score', async ({ browser }) => {
   const host = await newPlayer(browser);
   const guest = await newPlayer(browser);
   const code = await createRoom(host, 'Asha');
   await joinRoom(guest, 'Ravi', code);
-  await host.getByLabel('Mode').selectOption({ label: 'DJ' });
-  await host.getByLabel('Turns per player').selectOption('1');
+  await chooseSetting(host, 'Mode', 'DJ');
+  await chooseSetting(host, 'Turns per player', '1');
   await startGame(host);
 
   const turns = [
@@ -48,7 +48,7 @@ test('packs, artist bonus, reactions and a skip vote', async ({ browser }) => {
   await expect(host.getByText(/Not enough songs/).first()).toBeVisible();
   await host.getByRole('button', { name: 'All songs' }).click();
   await chooseFiveSongs(host);
-  await host.getByRole('combobox', { name: 'Guess' }).selectOption({ label: 'Title and artist bonus' });
+  await chooseSetting(host, 'Guess', 'Title and artist bonus');
   await expect(guest.getByText('Title and artist bonus')).toBeVisible();
   await startGame(host);
 
